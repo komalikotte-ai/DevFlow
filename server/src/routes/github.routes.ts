@@ -1,0 +1,98 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { prisma } from '../lib/prisma';
+import { asyncHandler } from '../utils/asyncHandler';
+import { HttpError } from '../utils/httpError';
+import { validate } from '../middleware/validate';
+import { requireAuth } from '../middleware/auth';
+import { assertProjectRole } from '../services/access';
+import { linkTasks, syncRepo, upsertCommit, upsertPull, verifySignature } from '../services/github';
+import { emitToProject } from '../lib/socket';
+import { notify } from '../services/notifications';
+import { cacheDel } from '../lib/redis';
+
+const reviewSchema = z.object({
+  status: z.enum(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED']),
+  body: z.string().max(2000).default(''),
+});
+
+export const githubRouter = Router();
+
+// ---- Public webhook endpoint (authenticated via HMAC signature) ----
+githubRouter.post('/webhooks/github', asyncHandler(async (req, res) => {
+  const event = req.headers['x-github-event'];
+  const fullName: string | undefined = req.body?.repository?.full_name;
+  if (!fullName) throw new HttpError(400, 'Missing repository');
+  const project = await prisma.project.findFirst({ where: { githubRepo: { equals: fullName, mode: 'insensitive' } } });
+  if (!project?.webhookSecret) throw new HttpError(404, 'No project configured for this repository');
+  if (!verifySignature(project.webhookSecret, req.rawBody, req.headers['x-hub-signature-256'] as string | undefined)) {
+    throw new HttpError(401, 'Invalid webhook signature');
+  }
+
+  if (event === 'ping') return res.json({ ok: true });
+
+  if (event === 'push') {
+    for (const c of req.body.commits ?? []) {
+      await upsertCommit(project.id, {
+        sha: c.id, message: c.message, authorName: c.author?.name ?? 'Unknown',
+        authorLogin: c.author?.username ?? null, url: c.url, committedAt: new Date(c.timestamp),
+      });
+      await linkTasks(project, c.message, 'IN_REVIEW');
+    }
+  } else if (event === 'pull_request') {
+    const p = req.body.pull_request;
+    const merged = !!p.merged_at;
+    await upsertPull(project.id, {
+      number: p.number, title: p.title, state: merged ? 'merged' : p.state, authorLogin: p.user?.login ?? 'unknown',
+      branch: p.head?.ref ?? null, url: p.html_url, openedAt: new Date(p.created_at), mergedAt: merged ? new Date(p.merged_at) : null,
+    });
+    await linkTasks(project, `${p.title} ${p.head?.ref ?? ''} ${p.body ?? ''}`, merged ? 'DONE' : 'IN_REVIEW');
+  } else {
+    return res.json({ ok: true, ignored: event });
+  }
+  emitToProject(project.id, 'github:updated', { event });
+  res.json({ ok: true });
+}));
+
+// ---- Authenticated endpoints ----
+githubRouter.post('/projects/:projectId/github/sync', requireAuth, asyncHandler(async (req, res) => {
+  await assertProjectRole(req.params.projectId, req.user!.id, 'DEVELOPER');
+  const project = await prisma.project.findUniqueOrThrow({ where: { id: req.params.projectId } });
+  const result = await syncRepo(project);
+  emitToProject(project.id, 'github:updated', { event: 'sync' });
+  res.json({ synced: result });
+}));
+
+githubRouter.get('/projects/:projectId/github/commits', requireAuth, asyncHandler(async (req, res) => {
+  await assertProjectRole(req.params.projectId, req.user!.id);
+  const commits = await prisma.gitCommit.findMany({ where: { projectId: req.params.projectId }, orderBy: { committedAt: 'desc' }, take: 50 });
+  res.json({ commits });
+}));
+
+githubRouter.get('/projects/:projectId/github/pulls', requireAuth, asyncHandler(async (req, res) => {
+  await assertProjectRole(req.params.projectId, req.user!.id);
+  const pulls = await prisma.pullRequest.findMany({
+    where: { projectId: req.params.projectId },
+    include: { reviews: { include: { reviewer: { select: { id: true, name: true } } }, orderBy: { createdAt: 'desc' } } },
+    orderBy: { openedAt: 'desc' },
+    take: 50,
+  });
+  res.json({ pulls });
+}));
+
+githubRouter.post('/pulls/:id/reviews', requireAuth, validate(reviewSchema), asyncHandler(async (req, res) => {
+  const pr = await prisma.pullRequest.findUnique({ where: { id: req.params.id }, include: { project: true } });
+  if (!pr) throw new HttpError(404, 'Pull request not found');
+  await assertProjectRole(pr.projectId, req.user!.id, 'DEVELOPER');
+  const review = await prisma.codeReview.create({
+    data: { pullRequestId: pr.id, reviewerId: req.user!.id, ...req.body },
+    include: { reviewer: { select: { id: true, name: true } } },
+  });
+  // notify project members whose GitHub login matches isn't tracked; notify the owner as a simple default
+  if (pr.project.ownerId !== req.user!.id) {
+    await notify(pr.project.ownerId, 'CODE_REVIEW', `${review.reviewer.name} reviewed PR #${pr.number}: ${req.body.status.replace('_', ' ').toLowerCase()}`, `/projects/${pr.projectId}`);
+  }
+  await cacheDel(`dashboard:${req.user!.id}`);
+  emitToProject(pr.projectId, 'github:updated', { event: 'review' });
+  res.status(201).json({ review });
+}));

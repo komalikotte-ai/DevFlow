@@ -1,0 +1,80 @@
+# DevFlow – Collaborative Developer Workspace
+
+Project management for dev teams: projects, Kanban boards, sprints, GitHub commits/PRs, code reviews,
+comments, real-time notifications and a team productivity dashboard.
+
+| Layer | Tech |
+|---|---|
+| Frontend | React 18, TypeScript, Vite, React Router, Tailwind CSS, Lucide, Axios, Socket.IO client |
+| Backend | Node 20, Express, TypeScript, Socket.IO, Zod, Helmet, JWT, Argon2 |
+| Data | PostgreSQL 16 + Prisma, Redis (dashboard cache + rate limiting; falls back to memory if unavailable) |
+| Tests | Vitest, Supertest, React Testing Library, Playwright |
+| DevOps | Docker Compose, GitHub Actions |
+
+## Quick start (Docker)
+
+```bash
+cp .env.example .env        # optional: set JWT_SECRET
+docker compose up --build
+# app: http://localhost:8080   api: http://localhost:4000/api/health
+docker compose exec server npx tsx prisma/seed.ts   # optional demo data
+```
+Demo login after seeding: `alice@devflow.dev` / `Password123!`
+
+## Local development
+
+```bash
+docker compose up -d postgres redis
+npm run install:all
+cd server && cp .env.example .env
+npx prisma generate && npx prisma db push && npm run db:seed
+npm run dev                  # API on :4000
+cd ../client && npm run dev  # UI on :5173 (proxies /api and /socket.io)
+```
+For versioned migrations, run `npx prisma migrate dev --name init` once and commit `server/prisma/migrations`
+(then switch the server Dockerfile/CI from `db push` to `prisma migrate deploy`).
+
+## Testing
+
+```bash
+npm test                          # server (Vitest + Supertest) and client (Vitest + RTL)
+cd client && npx playwright install chromium && npm run e2e
+```
+Server tests run without a database (validation, auth guard, JWT, webhook signature). Add DB-backed
+integration tests against the CI Postgres service as the project grows.
+
+## Features
+- **Auth**: register/login, Argon2 hashing, JWT, rate-limited auth endpoints
+- **Projects & roles**: OWNER / MAINTAINER / DEVELOPER / VIEWER with server-side enforcement
+- **Tasks**: Kanban board with drag & drop, priorities, points, due dates, assignees, comments, `KEY-n` references
+- **Sprints**: plan, start (one active per project), complete (unfinished work returns to backlog), progress
+- **GitHub**: manual sync via REST API; webhook (`POST /api/webhooks/github`, HMAC-SHA256 verified) for push and pull_request events.
+  Mentioning `DF-12` in a commit/PR moves the task to *In Review*; a merged PR moves it to *Done*.
+- **Code reviews**: approve / request changes / comment on synced pull requests
+- **Realtime**: Socket.IO pushes board updates, GitHub updates and notifications
+- **Dashboard**: status breakdown, 7-day velocity, my tasks, active sprints, recent commits, top contributors (cached in Redis for 30s)
+
+## GitHub webhook setup
+Project → GitHub tab → set `owner/repo` and a webhook secret. In the GitHub repo: Settings → Webhooks →
+payload URL `https://<your-host>/api/webhooks/github`, content type `application/json`, same secret, events *Push* and *Pull requests*.
+(Use a tunnel such as ngrok for local testing.)
+
+## API overview
+`/api/auth/*` · `/api/users` · `/api/projects[/:id[/members]]` · `/api/projects/:id/tasks` · `/api/tasks/:id[/comments]` ·
+`/api/projects/:id/sprints` · `/api/sprints/:id` · `/api/projects/:id/github/{sync,commits,pulls}` · `/api/pulls/:id/reviews` ·
+`/api/notifications` · `/api/dashboard` · `/api/webhooks/github`
+
+## Team workflow
+1. `main` is protected; work on `feature/<short-name>` or `fix/<short-name>` branches.
+2. Reference tasks in commits/PRs (`DF-12`), open a PR using the template, request a review.
+3. CI (typecheck, tests, build, e2e) must pass before merge.
+
+## Integrating with SkillSync and TestPilot
+Each project keeps its own repo; integrate through DevFlow's REST API and JWTs (share `JWT_SECRET` only if you
+want single sign-on), or add them as DevFlow projects with their GitHub repos connected.
+
+## Project layout
+```
+server/  prisma/schema.prisma, src/{routes,services,middleware,lib,config}, tests/
+client/  src/{pages,components,context,api}, e2e/
+```

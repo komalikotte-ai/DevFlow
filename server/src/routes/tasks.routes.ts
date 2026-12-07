@@ -1,0 +1,143 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { prisma } from '../lib/prisma';
+import { asyncHandler } from '../utils/asyncHandler';
+import { HttpError } from '../utils/httpError';
+import { validate } from '../middleware/validate';
+import { requireAuth } from '../middleware/auth';
+import { assertProjectRole } from '../services/access';
+import { notify } from '../services/notifications';
+import { emitToProject } from '../lib/socket';
+import { cacheDel } from '../lib/redis';
+
+const status = z.enum(['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE']);
+const priority = z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
+const createSchema = z.object({
+  title: z.string().trim().min(2).max(200),
+  description: z.string().max(5000).default(''),
+  status: status.default('TODO'),
+  priority: priority.default('MEDIUM'),
+  points: z.number().int().min(0).max(100).nullable().optional(),
+  dueDate: z.coerce.date().nullable().optional(),
+  assigneeId: z.string().nullable().optional(),
+  sprintId: z.string().nullable().optional(),
+});
+const updateSchema = createSchema.partial();
+const commentSchema = z.object({ body: z.string().trim().min(1).max(2000) });
+const listQuery = z.object({
+  status: status.optional(),
+  sprintId: z.string().optional(),
+  assigneeId: z.string().optional(),
+  backlog: z.enum(['true', 'false']).optional(),
+});
+
+const taskInclude = {
+  assignee: { select: { id: true, name: true } },
+  reporter: { select: { id: true, name: true } },
+} as const;
+
+async function validateRefs(projectId: string, assigneeId?: string | null, sprintId?: string | null) {
+  if (assigneeId) {
+    const m = await prisma.projectMember.findUnique({ where: { projectId_userId: { projectId, userId: assigneeId } } });
+    if (!m) throw new HttpError(400, 'Assignee must be a project member');
+  }
+  if (sprintId) {
+    const s = await prisma.sprint.findFirst({ where: { id: sprintId, projectId } });
+    if (!s) throw new HttpError(400, 'Sprint does not belong to this project');
+  }
+}
+
+export const tasksRouter = Router();
+
+tasksRouter.get('/projects/:projectId/tasks', requireAuth, validate(listQuery, 'query'), asyncHandler(async (req, res) => {
+  await assertProjectRole(req.params.projectId, req.user!.id);
+  const q = req.query as z.infer<typeof listQuery>;
+  const tasks = await prisma.task.findMany({
+    where: {
+      projectId: req.params.projectId,
+      status: q.status,
+      assigneeId: q.assigneeId,
+      sprintId: q.backlog === 'true' ? null : q.sprintId,
+    },
+    include: taskInclude,
+    orderBy: [{ updatedAt: 'desc' }],
+  });
+  res.json({ tasks });
+}));
+
+tasksRouter.post('/projects/:projectId/tasks', requireAuth, validate(createSchema), asyncHandler(async (req, res) => {
+  const { projectId } = req.params;
+  await assertProjectRole(projectId, req.user!.id, 'DEVELOPER');
+  await validateRefs(projectId, req.body.assigneeId, req.body.sprintId);
+  const task = await prisma.$transaction(async (tx) => {
+    const p = await tx.project.update({ where: { id: projectId }, data: { taskCounter: { increment: 1 } } });
+    return tx.task.create({
+      data: {
+        ...req.body,
+        number: p.taskCounter,
+        projectId,
+        reporterId: req.user!.id,
+        completedAt: req.body.status === 'DONE' ? new Date() : null,
+      },
+      include: taskInclude,
+    });
+  });
+  if (task.assigneeId && task.assigneeId !== req.user!.id) {
+    await notify(task.assigneeId, 'TASK_ASSIGNED', `You were assigned "${task.title}"`, `/projects/${projectId}?task=${task.id}`);
+  }
+  emitToProject(projectId, 'task:changed', { taskId: task.id, action: 'created' });
+  res.status(201).json({ task });
+}));
+
+async function loadTask(id: string, userId: string, min: 'VIEWER' | 'DEVELOPER' | 'MAINTAINER' = 'VIEWER') {
+  const task = await prisma.task.findUnique({ where: { id } });
+  if (!task) throw new HttpError(404, 'Task not found');
+  await assertProjectRole(task.projectId, userId, min);
+  return task;
+}
+
+tasksRouter.get('/tasks/:id', requireAuth, asyncHandler(async (req, res) => {
+  const base = await loadTask(req.params.id, req.user!.id);
+  const task = await prisma.task.findUniqueOrThrow({
+    where: { id: base.id },
+    include: { ...taskInclude, project: { select: { key: true, name: true } }, comments: { include: { author: { select: { id: true, name: true } } }, orderBy: { createdAt: 'asc' } } },
+  });
+  res.json({ task });
+}));
+
+tasksRouter.patch('/tasks/:id', requireAuth, validate(updateSchema), asyncHandler(async (req, res) => {
+  const existing = await loadTask(req.params.id, req.user!.id, 'DEVELOPER');
+  await validateRefs(existing.projectId, req.body.assigneeId, req.body.sprintId);
+  const data: any = { ...req.body };
+  if (req.body.status && req.body.status !== existing.status) {
+    data.completedAt = req.body.status === 'DONE' ? new Date() : null;
+  }
+  const task = await prisma.task.update({ where: { id: existing.id }, data, include: taskInclude });
+  if (req.body.assigneeId && req.body.assigneeId !== existing.assigneeId && req.body.assigneeId !== req.user!.id) {
+    await notify(req.body.assigneeId, 'TASK_ASSIGNED', `You were assigned "${task.title}"`, `/projects/${task.projectId}?task=${task.id}`);
+  }
+  await cacheDel(...[existing.assigneeId, task.assigneeId, req.user!.id].filter(Boolean).map((id) => `dashboard:${id}`));
+  emitToProject(task.projectId, 'task:changed', { taskId: task.id, action: 'updated' });
+  res.json({ task });
+}));
+
+tasksRouter.delete('/tasks/:id', requireAuth, asyncHandler(async (req, res) => {
+  const task = await loadTask(req.params.id, req.user!.id, 'MAINTAINER');
+  await prisma.task.delete({ where: { id: task.id } });
+  emitToProject(task.projectId, 'task:changed', { taskId: task.id, action: 'deleted' });
+  res.status(204).end();
+}));
+
+tasksRouter.post('/tasks/:id/comments', requireAuth, validate(commentSchema), asyncHandler(async (req, res) => {
+  const task = await loadTask(req.params.id, req.user!.id, 'DEVELOPER');
+  const comment = await prisma.comment.create({
+    data: { taskId: task.id, authorId: req.user!.id, body: req.body.body },
+    include: { author: { select: { id: true, name: true } } },
+  });
+  const recipients = new Set([task.assigneeId, task.reporterId].filter((id): id is string => !!id && id !== req.user!.id));
+  for (const uid of recipients) {
+    await notify(uid, 'COMMENT', `${comment.author.name} commented on "${task.title}"`, `/projects/${task.projectId}?task=${task.id}`);
+  }
+  emitToProject(task.projectId, 'task:changed', { taskId: task.id, action: 'commented' });
+  res.status(201).json({ comment });
+}));

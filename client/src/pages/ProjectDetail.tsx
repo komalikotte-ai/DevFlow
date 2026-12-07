@@ -1,0 +1,67 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { api, errorMessage } from '../api/client';
+import { useSocket } from '../context/SocketContext';
+import { ErrorBox } from '../components/ui';
+import Board from '../components/Board';
+import TaskModal from '../components/TaskModal';
+import SprintsTab from '../components/SprintsTab';
+import GitHubTab from '../components/GitHubTab';
+import TeamTab from '../components/TeamTab';
+import type { Project, Sprint, Task } from '../types';
+
+const TABS = ['Board', 'Sprints', 'GitHub', 'Team'] as const;
+type Tab = (typeof TABS)[number];
+
+export default function ProjectDetail() {
+  const { id = '' } = useParams();
+  const [search, setSearch] = useSearchParams();
+  const socket = useSocket();
+  const [project, setProject] = useState<Project | null>(null);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [sprints, setSprints] = useState<Sprint[]>([]);
+  const [tab, setTab] = useState<Tab>('Board');
+  const [error, setError] = useState('');
+  const openTask = search.get('task');
+
+  const load = useCallback(async () => {
+    try {
+      const [p, t, s] = await Promise.all([api.get(`/projects/${id}`), api.get(`/projects/${id}/tasks`), api.get(`/projects/${id}/sprints`)]);
+      setProject(p.data.project); setTasks(t.data.tasks); setSprints(s.data.sprints);
+    } catch (e) { setError(errorMessage(e)); }
+  }, [id]);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!socket) return;
+    socket.emit('project:join', id);
+    socket.on('task:changed', load);
+    return () => { socket.off('task:changed', load); };
+  }, [socket, id, load]);
+
+  if (error) return <ErrorBox message={error} />;
+  if (!project) return <p className="text-slate-500">Loading project…</p>;
+
+  const role = project.myRole!;
+  const canEdit = role !== 'VIEWER';
+  const canManage = role === 'MAINTAINER' || role === 'OWNER';
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <div className="flex items-center gap-3"><span className="rounded bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">{project.key}</span><h1 className="text-2xl font-bold">{project.name}</h1></div>
+        {project.description && <p className="mt-1 text-sm text-slate-600">{project.description}</p>}
+      </div>
+      <div className="flex gap-1 border-b border-slate-200">
+        {TABS.map((t) => (
+          <button key={t} onClick={() => setTab(t)} className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${tab === t ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{t}</button>
+        ))}
+      </div>
+      {tab === 'Board' && <Board projectId={id} projectKey={project.key} tasks={tasks} members={project.members ?? []} sprints={sprints} canEdit={canEdit} onChange={load} onOpen={(tid) => setSearch({ task: tid })} />}
+      {tab === 'Sprints' && <SprintsTab projectId={id} sprints={sprints} canManage={canManage} onChange={load} />}
+      {tab === 'GitHub' && <GitHubTab project={project} canSync={canEdit} canManage={canManage} onChange={load} />}
+      {tab === 'Team' && <TeamTab projectId={id} members={project.members ?? []} canManage={canManage} onChange={load} />}
+      {openTask && <TaskModal taskId={openTask} members={project.members ?? []} sprints={sprints} canEdit={canEdit} canDelete={canManage} onClose={() => setSearch({})} onChange={load} />}
+    </div>
+  );
+}
