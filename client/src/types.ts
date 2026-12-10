@@ -6,7 +6,7 @@ export interface User { id: string; name: string; email: string; role: string }
 export interface Person { id: string; name: string }
 export interface Task {
   id: string; number: number; projectId: string; sprintId: string | null; title: string; description: string;
-  status: TaskStatus; priority: Priority; points: number | null; dueDate: string | null;
+  status: TaskStatus; priority: Priority; labels: string[]; points: number | null; dueDate: string | null;
   assignee: Person | null; reporter: Person; createdAt: string;
   comments?: { id: string; body: string; createdAt: string; author: Person }[];
   project?: { key: string; name: string };
