@@ -8,7 +8,7 @@ import { requireAuth } from '../middleware/auth';
 import { assertProjectRole } from '../services/access';
 import { notify } from '../services/notifications';
 
-const repoRegex = /^[\\w.-]+\\/[\\w.-]+$/;
+const repoRegex = /^[\w.-]+\/[\w.-]+$/;
 const createSchema = z.object({
   name: z.string().trim().min(2).max(80),
   key: z.string().trim().toUpperCase().regex(/^[A-Z]{2,6}$/, 'Key must be 2-6 letters'),
