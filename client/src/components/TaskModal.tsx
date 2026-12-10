@@ -43,6 +43,17 @@ export default function TaskModal({ taskId, members, sprints, canEdit, canDelete
               onBlur={(e) => e.target.value.trim() && e.target.value !== task.title && patch({ title: e.target.value.trim() })} />
             <textarea className="input min-h-24" placeholder="Add a description…" defaultValue={task.description} disabled={!canEdit}
               onBlur={(e) => e.target.value !== task.description && patch({ description: e.target.value })} />
+            <div>
+              <label className="label" htmlFor="task-labels">Labels</label>
+              <input id="task-labels" className="input" aria-describedby="task-label-help"
+                key={task.id + task.labels.join('|')} defaultValue={task.labels.join(', ')} disabled={!canEdit}
+                placeholder="bug, frontend, urgent"
+                onBlur={(e) => {
+                  const next = [...new Set(e.target.value.split(',').map((label) => label.trim().toLowerCase()).filter(Boolean))];
+                  if (next.join('|') !== task.labels.join('|')) patch({ labels: next });
+                }} />
+              <p id="task-label-help" className="mt-1 text-xs text-slate-500">Comma-separated · up to 10 labels · 30 characters each.</p>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="label">Status</label>
                 <select className="input" disabled={!canEdit} value={task.status} onChange={(e) => patch({ status: e.target.value })}>{STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></div>
