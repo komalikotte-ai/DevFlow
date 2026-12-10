@@ -109,6 +109,7 @@ model Task {
   description String     @default("")
   status      TaskStatus @default(TODO)
   priority    Priority   @default(MEDIUM)
+  labels      String[]   @default([])
   points      Int?
   dueDate     DateTime?
   assigneeId  String?
