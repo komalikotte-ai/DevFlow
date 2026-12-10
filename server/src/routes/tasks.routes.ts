@@ -12,14 +12,14 @@ import { cacheDel } from '../lib/redis';
 
 const status = z.enum(['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE']);
 const priority = z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
-const labels = z.array(z.string().trim().min(1).max(30)).max(10).default([])
+export const taskLabelsSchema = z.array(z.string().trim().min(1).max(30)).max(10).default([])
   .transform((items) => [...new Set(items.map((item) => item.toLowerCase()))]);
 const createSchema = z.object({
   title: z.string().trim().min(2).max(200),
   description: z.string().max(5000).default(''),
   status: status.default('TODO'),
   priority: priority.default('MEDIUM'),
-  labels,
+  labels: taskLabelsSchema,
   points: z.number().int().min(0).max(100).nullable().optional(),
   dueDate: z.coerce.date().nullable().optional(),
   assigneeId: z.string().nullable().optional(),
@@ -27,7 +27,7 @@ const createSchema = z.object({
 });
 const updateSchema = createSchema.partial();
 const commentSchema = z.object({ body: z.string().trim().min(1).max(2000) });
-const listQuery = z.object({
+export const taskListQuerySchema = z.object({
   status: status.optional(),
   sprintId: z.string().optional(),
   assigneeId: z.string().optional(),
@@ -53,9 +53,9 @@ async function validateRefs(projectId: string, assigneeId?: string | null, sprin
 
 export const tasksRouter = Router();
 
-tasksRouter.get('/projects/:projectId/tasks', requireAuth, validate(listQuery, 'query'), asyncHandler(async (req, res) => {
+tasksRouter.get('/projects/:projectId/tasks', requireAuth, validate(taskListQuerySchema, 'query'), asyncHandler(async (req, res) => {
   await assertProjectRole(req.params.projectId, req.user!.id);
-  const q = req.query as z.infer<typeof listQuery>;
+  const q = req.query as z.infer<typeof taskListQuerySchema>;
   const tasks = await prisma.task.findMany({
     where: {
       projectId: req.params.projectId,
