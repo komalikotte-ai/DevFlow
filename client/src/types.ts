@@ -4,6 +4,8 @@ export type ProjectRole = 'VIEWER' | 'DEVELOPER' | 'MAINTAINER' | 'OWNER';
 
 export interface User { id: string; name: string; email: string; role: string }
 export interface Person { id: string; name: string }
+export interface TaskSummary { id: string; number: number; title: string; status: TaskStatus }
+export interface TaskDependency { id: string; task: TaskSummary; createdAt: string }
 export interface Task {
   id: string; number: number; projectId: string; sprintId: string | null; title: string; description: string;
   status: TaskStatus; priority: Priority; labels: string[]; points: number | null; dueDate: string | null;
