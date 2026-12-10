@@ -12,11 +12,14 @@ import { cacheDel } from '../lib/redis';
 
 const status = z.enum(['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE']);
 const priority = z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
+const labels = z.array(z.string().trim().min(1).max(30)).max(10).default([])
+  .transform((items) => [...new Set(items.map((item) => item.toLowerCase()))]);
 const createSchema = z.object({
   title: z.string().trim().min(2).max(200),
   description: z.string().max(5000).default(''),
   status: status.default('TODO'),
   priority: priority.default('MEDIUM'),
+  labels,
   points: z.number().int().min(0).max(100).nullable().optional(),
   dueDate: z.coerce.date().nullable().optional(),
   assigneeId: z.string().nullable().optional(),
@@ -29,6 +32,7 @@ const listQuery = z.object({
   sprintId: z.string().optional(),
   assigneeId: z.string().optional(),
   backlog: z.enum(['true', 'false']).optional(),
+  label: z.string().trim().min(1).max(30).optional(),
 });
 
 const taskInclude = {
@@ -58,6 +62,7 @@ tasksRouter.get('/projects/:projectId/tasks', requireAuth, validate(listQuery, '
       status: q.status,
       assigneeId: q.assigneeId,
       sprintId: q.backlog === 'true' ? null : q.sprintId,
+      labels: q.label ? { has: q.label.toLowerCase() } : undefined,
     },
     include: taskInclude,
     orderBy: [{ updatedAt: 'desc' }],
