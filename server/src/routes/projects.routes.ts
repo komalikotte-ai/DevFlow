@@ -62,7 +62,7 @@ export const projectsRouter = Router();
 projectsRouter.use(requireAuth);
 
 projectsRouter.get('/', validate(projectListQuerySchema, 'query'), asyncHandler(async (req, res) => {
-  const { q, page, pageSize, sort, order } = req.query as z.infer<typeof projectListQuerySchema>;
+  const { q, page, pageSize, sort, order } = projectListQuerySchema.parse(req.query);
   const where = buildProjectListWhere(req.user!.id, q);
   const [total, projects] = await Promise.all([
     prisma.project.count({ where }),
