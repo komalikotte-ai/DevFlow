@@ -7,52 +7,27 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum GlobalRole {
-  USER
-  ADMIN
-}
-enum ProjectRole {
-  VIEWER
-  DEVELOPER
-  MAINTAINER
-  OWNER
-}
-enum TaskStatus {
-  TODO
-  IN_PROGRESS
-  IN_REVIEW
-  DONE
-}
-enum Priority {
-  LOW
-  MEDIUM
-  HIGH
-  CRITICAL
-}
-enum SprintStatus {
-  PLANNED
-  ACTIVE
-  COMPLETED
-}
-enum ReviewStatus {
-  APPROVED
-  CHANGES_REQUESTED
-  COMMENTED
-}
+enum GlobalRole { USER ADMIN }
+enum ProjectRole { VIEWER DEVELOPER MAINTAINER OWNER }
+enum TaskStatus { TODO IN_PROGRESS IN_REVIEW DONE }
+enum Priority { LOW MEDIUM HIGH CRITICAL }
+enum SprintStatus { PLANNED ACTIVE COMPLETED }
+enum ReviewStatus { APPROVED CHANGES_REQUESTED COMMENTED }
 
 model User {
-  id            String    @id @default(cuid())
-  name          String
-  email         String    @unique
-  passwordHash  String
-  role          GlobalRole @default(USER)
-  createdAt     DateTime  @default(now())
-  memberships   ProjectMember[]
-  assignedTasks Task[]    @relation("Assignee")
-  reportedTasks Task[]    @relation("Reporter")
-  comments      Comment[]
-  notifications Notification[]
-  reviews       CodeReview[]
+  id                  String    @id @default(cuid())
+  name                String
+  email               String    @unique
+  passwordHash        String
+  role                GlobalRole @default(USER)
+  createdAt           DateTime  @default(now())
+  memberships         ProjectMember[]
+  assignedTasks       Task[]    @relation("Assignee")
+  reportedTasks       Task[]    @relation("Reporter")
+  comments            Comment[]
+  notifications       Notification[]
+  reviews             CodeReview[]
+  createdDependencies TaskDependency[] @relation("DependencyCreator")
 }
 
 model Project {
@@ -80,7 +55,6 @@ model ProjectMember {
   joinedAt  DateTime    @default(now())
   project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-
   @@unique([projectId, userId])
   @@index([userId])
 }
@@ -96,7 +70,6 @@ model Sprint {
   createdAt DateTime     @default(now())
   project   Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   tasks     Task[]
-
   @@index([projectId])
 }
 
@@ -122,10 +95,25 @@ model Task {
   assignee    User?      @relation("Assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   reporter    User       @relation("Reporter", fields: [reporterId], references: [id])
   comments    Comment[]
-
+  dependencies TaskDependency[] @relation("TaskBlockedBy")
+  dependents   TaskDependency[] @relation("TaskBlocking")
   @@unique([projectId, number])
   @@index([projectId, status])
   @@index([assigneeId])
+}
+
+model TaskDependency {
+  id              String   @id @default(cuid())
+  taskId          String
+  dependsOnTaskId String
+  createdById     String
+  createdAt       DateTime @default(now())
+  task            Task     @relation("TaskBlockedBy", fields: [taskId], references: [id], onDelete: Cascade)
+  dependsOn       Task     @relation("TaskBlocking", fields: [dependsOnTaskId], references: [id], onDelete: Cascade)
+  createdBy       User     @relation("DependencyCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  @@unique([taskId, dependsOnTaskId])
+  @@index([dependsOnTaskId])
+  @@index([taskId])
 }
 
 model Comment {
@@ -136,7 +124,6 @@ model Comment {
   createdAt DateTime @default(now())
   task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
   author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
-
   @@index([taskId])
 }
 
@@ -149,7 +136,6 @@ model Notification {
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
   @@index([userId, read])
 }
 
@@ -163,7 +149,6 @@ model GitCommit {
   url         String
   committedAt DateTime
   project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
   @@unique([projectId, sha])
   @@index([projectId, committedAt])
 }
@@ -181,7 +166,6 @@ model PullRequest {
   mergedAt    DateTime?
   project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
   reviews     CodeReview[]
-
   @@unique([projectId, number])
 }
 
@@ -194,6 +178,5 @@ model CodeReview {
   createdAt     DateTime     @default(now())
   pullRequest   PullRequest  @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
   reviewer      User         @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
-
   @@index([pullRequestId])
 }
