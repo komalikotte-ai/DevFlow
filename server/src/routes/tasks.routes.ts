@@ -9,6 +9,7 @@ import { assertProjectRole } from '../services/access';
 import { notify } from '../services/notifications';
 import { emitToProject } from '../lib/socket';
 import { cacheDel } from '../lib/redis';
+import { wouldCreateDependencyCycle } from '../services/taskDependencies';
 
 const status = z.enum(['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE']);
 const priority = z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
@@ -27,6 +28,7 @@ const createSchema = z.object({
 });
 const updateSchema = createSchema.partial();
 const commentSchema = z.object({ body: z.string().trim().min(1).max(2000) });
+const dependencySchema = z.object({ dependsOnTaskId: z.string().min(1).max(64) });
 export const taskListQuerySchema = z.object({
   status: status.optional(),
   sprintId: z.string().optional(),
@@ -108,6 +110,62 @@ tasksRouter.get('/tasks/:id', requireAuth, asyncHandler(async (req, res) => {
     include: { ...taskInclude, project: { select: { key: true, name: true } }, comments: { include: { author: { select: { id: true, name: true } } }, orderBy: { createdAt: 'asc' } } },
   });
   res.json({ task });
+}));
+
+tasksRouter.get('/tasks/:id/dependencies', requireAuth, asyncHandler(async (req, res) => {
+  const task = await loadTask(req.params.id, req.user!.id);
+  const [dependencies, dependents] = await Promise.all([
+    prisma.taskDependency.findMany({
+      where: { taskId: task.id },
+      include: { dependsOn: { select: { id: true, number: true, title: true, status: true } } },
+      orderBy: { createdAt: 'asc' },
+    }),
+    prisma.taskDependency.findMany({
+      where: { dependsOnTaskId: task.id },
+      include: { task: { select: { id: true, number: true, title: true, status: true } } },
+      orderBy: { createdAt: 'asc' },
+    }),
+  ]);
+  res.json({
+    dependencies: dependencies.map((item) => ({ id: item.id, task: item.dependsOn, createdAt: item.createdAt })),
+    dependents: dependents.map((item) => ({ id: item.id, task: item.task, createdAt: item.createdAt })),
+  });
+}));
+
+tasksRouter.post('/tasks/:id/dependencies', requireAuth, validate(dependencySchema), asyncHandler(async (req, res) => {
+  const task = await loadTask(req.params.id, req.user!.id, 'DEVELOPER');
+  const blockedTask = await prisma.task.findUnique({ where: { id: req.body.dependsOnTaskId } });
+  if (!blockedTask) throw new HttpError(404, 'Blocking task not found');
+  if (blockedTask.projectId !== task.projectId) throw new HttpError(400, 'Dependencies must belong to the same project');
+  if (blockedTask.id === task.id) throw new HttpError(400, 'A task cannot depend on itself');
+
+  const dependency = await prisma.$transaction(async (tx) => {
+    const edges = await tx.taskDependency.findMany({
+      where: { task: { projectId: task.projectId } },
+      select: { taskId: true, dependsOnTaskId: true },
+    });
+    if (wouldCreateDependencyCycle(task.id, blockedTask.id, edges)) {
+      throw new HttpError(409, 'This dependency would create a cycle');
+    }
+    return tx.taskDependency.create({
+      data: { taskId: task.id, dependsOnTaskId: blockedTask.id, createdById: req.user!.id },
+      include: { dependsOn: { select: { id: true, number: true, title: true, status: true } } },
+    });
+  }, { isolationLevel: 'Serializable' });
+
+  emitToProject(task.projectId, 'task:changed', { taskId: task.id, action: 'dependency-added' });
+  res.status(201).json({ dependency: { id: dependency.id, task: dependency.dependsOn, createdAt: dependency.createdAt } });
+}));
+
+tasksRouter.delete('/tasks/:id/dependencies/:dependencyId', requireAuth, asyncHandler(async (req, res) => {
+  const task = await loadTask(req.params.id, req.user!.id, 'DEVELOPER');
+  const dependency = await prisma.taskDependency.findFirst({
+    where: { id: req.params.dependencyId, taskId: task.id },
+  });
+  if (!dependency) throw new HttpError(404, 'Dependency not found');
+  await prisma.taskDependency.delete({ where: { id: dependency.id } });
+  emitToProject(task.projectId, 'task:changed', { taskId: task.id, action: 'dependency-removed' });
+  res.status(204).end();
 }));
 
 tasksRouter.patch('/tasks/:id', requireAuth, validate(updateSchema), asyncHandler(async (req, res) => {

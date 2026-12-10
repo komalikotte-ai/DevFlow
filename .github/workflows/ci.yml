@@ -4,7 +4,7 @@ on:
   pull_request:
 jobs:
   server:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16-alpine
@@ -30,7 +30,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
   client:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults: { run: { working-directory: client } }
     steps:
       - uses: actions/checkout@v4
@@ -41,7 +41,7 @@ jobs:
       - run: npm test
       - run: npm run build
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [client]
     defaults: { run: { working-directory: client } }
     steps:

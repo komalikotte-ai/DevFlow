@@ -37,7 +37,7 @@ For versioned migrations, run `npx prisma migrate dev --name init` once and comm
 ## Testing
 
 ```bash
-npm test                          # server (Vitest + Supertest) and client (Vitest + RTL)
+npm test                          # server (Vitest + RTL) and client (Vitest + RTL)
 cd client && npx playwright install chromium && npm run e2e
 ```
 Server tests run without a database (validation, auth guard, JWT, webhook signature). Add DB-backed
@@ -46,7 +46,7 @@ integration tests against the CI Postgres service as the project grows.
 ## Features
 - **Auth**: register/login, Argon2 hashing, JWT, rate-limited auth endpoints
 - **Projects & roles**: OWNER / MAINTAINER / DEVELOPER / VIEWER with server-side enforcement; project listing supports name/key search, sorting, and bounded pagination
-- **Tasks**: Kanban board with drag & drop, priorities, points, due dates, assignees, comments, searchable project-scoped task labels (up to 10 per task), `KEY-n` references
+- **Tasks**: Kanban board with drag & drop, priorities, points, due dates, assignees, comments, searchable project-scoped task labels (up to 10 per task), task dependencies with cycle detection, and `KEY-n` references
 - **Sprints**: plan, start (one active per project), complete (unfinished work returns to backlog), progress
 - **GitHub**: manual sync via REST API; webhook (`POST /api/webhooks/github`, HMAC-SHA256 verified) for push and pull_request events.
   Mentioning `DF-12` in a commit/PR moves the task to *In Review*; a merged PR moves it to *Done*.
@@ -61,8 +61,15 @@ payload URL `https://<your-host>/api/webhooks/github`, content type `application
 
 ## API overview
 `/api/auth/*` · `/api/users` · `/api/projects[/:id[/members]]` (list query: `q`, `page`, `pageSize` 1–50, `sort` = `createdAt|name|key`, `order` = `asc|desc`; response includes `pagination`) · `/api/projects/:id/tasks` (supports a `label` filter; create/update accepts `labels`) · `/api/tasks/:id[/comments]` ·
+`/api/tasks/:id/dependencies` (GET and POST; DELETE `/api/tasks/:id/dependencies/:dependencyId`) ·
 `/api/projects/:id/sprints` · `/api/sprints/:id` · `/api/projects/:id/github/{sync,commits,pulls}` · `/api/pulls/:id/reviews` ·
 `/api/notifications` · `/api/dashboard` · `/api/webhooks/github`
+
+## Task dependency behavior
+A dependency means the current task is waiting for another task to finish. The task detail panel lists both
+its blockers ("Blocked by") and the tasks it is blocking ("Blocking"). Dependencies are restricted to the
+same project, duplicate and self-links are rejected, and the API checks the dependency graph before writing
+so a new edge cannot create a cycle. Deleting either task automatically removes its dependency records.
 
 ## Team workflow
 1. `main` is protected; work on `feature/<short-name>` or `fix/<short-name>` branches.

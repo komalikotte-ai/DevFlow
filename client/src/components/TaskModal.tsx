@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Trash2, X } from 'lucide-react';
+import { Trash2, X, Link2, Unlink } from 'lucide-react';
 import { api, errorMessage } from '../api/client';
 import { ErrorBox, timeAgo } from './ui';
-import { PRIORITIES, STATUSES, type Member, type Sprint, type Task } from '../types';
+import { PRIORITIES, STATUSES, type Member, type Sprint, type Task, type TaskDependency, type TaskSummary } from '../types';
 
 interface Props { taskId: string; members: Member[]; sprints: Sprint[]; canEdit: boolean; canDelete: boolean; onClose: () => void; onChange: () => void }
 
@@ -10,12 +10,53 @@ export default function TaskModal({ taskId, members, sprints, canEdit, canDelete
   const [task, setTask] = useState<Task | null>(null);
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
+  const [dependencies, setDependencies] = useState<TaskDependency[]>([]);
+  const [dependents, setDependents] = useState<TaskDependency[]>([]);
+  const [projectTasks, setProjectTasks] = useState<TaskSummary[]>([]);
+  const [selectedDependency, setSelectedDependency] = useState('');
 
-  const load = () => api.get(`/tasks/${taskId}`).then((r) => setTask(r.data.task)).catch((e) => setError(errorMessage(e)));
-  useEffect(() => { load(); }, [taskId]);
+  const loadRelations = async (projectId: string) => {
+    try {
+      const [relationResponse, taskResponse] = await Promise.all([
+        api.get(`/tasks/${taskId}/dependencies`),
+        api.get(`/projects/${projectId}/tasks`),
+      ]);
+      setDependencies(relationResponse.data.dependencies);
+      setDependents(relationResponse.data.dependents);
+      setProjectTasks(taskResponse.data.tasks.map((item: Task) => ({
+        id: item.id, number: item.number, title: item.title, status: item.status,
+      })));
+    } catch (e) { setError(errorMessage(e)); }
+  };
+
+  const load = async () => {
+    try {
+      const response = await api.get(`/tasks/${taskId}`);
+      setTask(response.data.task);
+      await loadRelations(response.data.task.projectId);
+    } catch (e) { setError(errorMessage(e)); }
+  };
+  useEffect(() => { void load(); }, [taskId]);
 
   const patch = async (data: Record<string, unknown>) => {
     try { await api.patch(`/tasks/${taskId}`, data); await load(); onChange(); } catch (e) { setError(errorMessage(e)); }
+  };
+  const addDependency = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedDependency) return;
+    try {
+      await api.post(`/tasks/${taskId}/dependencies`, { dependsOnTaskId: selectedDependency });
+      setSelectedDependency('');
+      await load();
+      onChange();
+    } catch (e) { setError(errorMessage(e)); }
+  };
+  const removeDependency = async (dependencyId: string) => {
+    try {
+      await api.delete(`/tasks/${taskId}/dependencies/${dependencyId}`);
+      await load();
+      onChange();
+    } catch (e) { setError(errorMessage(e)); }
   };
   const addComment = async (e: FormEvent) => {
     e.preventDefault();
@@ -25,6 +66,9 @@ export default function TaskModal({ taskId, members, sprints, canEdit, canDelete
     if (!confirm('Delete this task?')) return;
     try { await api.delete(`/tasks/${taskId}`); onChange(); onClose(); } catch (e) { setError(errorMessage(e)); }
   };
+
+  const availableTasks = projectTasks.filter((item) => item.id !== taskId && !dependencies.some((dependency) => dependency.task.id === item.id));
+  const statusLabel = (status: string) => status.replace('_', ' ').toLowerCase();
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
@@ -70,6 +114,38 @@ export default function TaskModal({ taskId, members, sprints, canEdit, canDelete
               <div><label className="label">Story points</label>
                 <input type="number" min={0} className="input" disabled={!canEdit} defaultValue={task.points ?? ''} onBlur={(e) => patch({ points: e.target.value === '' ? null : Number(e.target.value) })} /></div>
             </div>
+
+            <section className="rounded-lg border border-slate-200 p-4">
+              <div className="mb-3 flex items-center gap-2"><Link2 size={17} /><h3 className="font-semibold">Dependencies</h3></div>
+              <p className="mb-3 text-xs text-slate-500">Track work that must finish before this task can proceed. Cyclic dependencies are rejected.</p>
+              <div className="space-y-2">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Blocked by ({dependencies.length})</h4>
+                {dependencies.length === 0 && <p className="text-sm text-slate-500">No blockers linked.</p>}
+                {dependencies.map((dependency) => (
+                  <div key={dependency.id} className="flex items-center justify-between rounded bg-slate-50 px-3 py-2 text-sm">
+                    <span><strong className="mr-2">{task.project?.key}-{dependency.task.number}</strong>{dependency.task.title}<span className="ml-2 text-xs text-slate-500">· {statusLabel(dependency.task.status)}</span></span>
+                    {canEdit && <button aria-label="Remove dependency" title="Remove dependency" className="ml-2 text-slate-400 hover:text-red-600" onClick={() => removeDependency(dependency.id)}><Unlink size={15} /></button>}
+                  </div>
+                ))}
+              </div>
+              {canEdit && (
+                <form onSubmit={addDependency} className="mt-3 flex gap-2">
+                  <select aria-label="Select blocking task" className="input min-w-0 flex-1" value={selectedDependency} onChange={(e) => setSelectedDependency(e.target.value)}>
+                    <option value="">Choose a task that blocks this one…</option>
+                    {availableTasks.map((item) => <option key={item.id} value={item.id}>{task.project?.key}-{item.number} · {item.title}</option>)}
+                  </select>
+                  <button className="btn" disabled={!selectedDependency}>Add blocker</button>
+                </form>
+              )}
+              <div className="mt-4 border-t border-slate-100 pt-3">
+                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Blocking ({dependents.length})</h4>
+                {dependents.length === 0 && <p className="text-sm text-slate-500">No tasks are waiting on this task.</p>}
+                {dependents.map((dependent) => (
+                  <p key={dependent.id} className="mb-1 text-sm"><strong className="mr-2">{task.project?.key}-{dependent.task.number}</strong>{dependent.task.title}</p>
+                ))}
+              </div>
+            </section>
+
             <p className="text-xs text-slate-500">Reported by {task.reporter.name} · {timeAgo(task.createdAt)}. Mention <code>{task.project?.key}-{task.number}</code> in a commit or PR to link it.</p>
             <section>
               <h3 className="mb-2 font-semibold">Comments ({task.comments?.length ?? 0})</h3>
