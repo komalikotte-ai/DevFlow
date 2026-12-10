@@ -46,7 +46,7 @@ integration tests against the CI Postgres service as the project grows.
 ## Features
 - **Auth**: register/login, Argon2 hashing, JWT, rate-limited auth endpoints
 - **Projects & roles**: OWNER / MAINTAINER / DEVELOPER / VIEWER with server-side enforcement; project listing supports name/key search, sorting, and bounded pagination
-- **Tasks**: Kanban board with drag & drop, priorities, points, due dates, assignees, comments, `KEY-n` references
+- **Tasks**: Kanban board with drag & drop, priorities, points, due dates, assignees, comments, searchable project-scoped task labels (up to 10 per task), `KEY-n` references
 - **Sprints**: plan, start (one active per project), complete (unfinished work returns to backlog), progress
 - **GitHub**: manual sync via REST API; webhook (`POST /api/webhooks/github`, HMAC-SHA256 verified) for push and pull_request events.
   Mentioning `DF-12` in a commit/PR moves the task to *In Review*; a merged PR moves it to *Done*.
@@ -60,7 +60,7 @@ payload URL `https://<your-host>/api/webhooks/github`, content type `application
 (Use a tunnel such as ngrok for local testing.)
 
 ## API overview
-`/api/auth/*` · `/api/users` · `/api/projects[/:id[/members]]` (list query: `q`, `page`, `pageSize` 1–50, `sort` = `createdAt|name|key`, `order` = `asc|desc`; response includes `pagination`) · `/api/projects/:id/tasks` · `/api/tasks/:id[/comments]` ·
+`/api/auth/*` · `/api/users` · `/api/projects[/:id[/members]]` (list query: `q`, `page`, `pageSize` 1–50, `sort` = `createdAt|name|key`, `order` = `asc|desc`; response includes `pagination`) · `/api/projects/:id/tasks` (supports a `label` filter; create/update accepts `labels`) · `/api/tasks/:id[/comments]` ·
 `/api/projects/:id/sprints` · `/api/sprints/:id` · `/api/projects/:id/github/{sync,commits,pulls}` · `/api/pulls/:id/reviews` ·
 `/api/notifications` · `/api/dashboard` · `/api/webhooks/github`
 
