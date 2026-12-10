@@ -80,6 +80,9 @@ export default function Board({ projectId, projectKey, tasks, members, sprints, 
                   <div key={t.id} draggable={canEdit} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} onClick={() => onOpen(t.id)}
                     className="cursor-pointer rounded-lg border border-slate-200 bg-white p-3 shadow-sm hover:border-brand-500">
                     <p className="text-sm font-medium">{t.title}</p>
+                    {t.labels.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{t.labels.map((label) => (
+                      <span key={label} className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-medium text-brand-700">{label}</span>
+                    ))}</div>}
                     <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
                       <span>{projectKey}-{t.number}{t.points != null && ` · ${t.points} pts`}</span>
                       <PriorityBadge priority={t.priority} />
