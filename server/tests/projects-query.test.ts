@@ -3,7 +3,7 @@ import {
   buildProjectListWhere,
   buildProjectOrderBy,
   projectListQuerySchema,
-} from './projects.routes';
+} from '../src/routes/projects.routes';
 
 describe('project list query validation', () => {
   it('provides stable defaults when no query parameters are supplied', () => {
