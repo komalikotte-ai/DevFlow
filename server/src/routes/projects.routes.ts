@@ -26,6 +26,33 @@ const memberSchema = z.object({
   role: z.enum(['VIEWER', 'DEVELOPER', 'MAINTAINER']).default('DEVELOPER'),
 });
 
+export const projectListQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(12),
+  sort: z.enum(['createdAt', 'name', 'key']).default('createdAt'),
+  order: z.enum(['asc', 'desc']).default('desc'),
+});
+
+export const buildProjectListWhere = (userId: string, query?: string) => ({
+  members: { some: { userId } },
+  ...(query ? {
+    OR: [
+      { name: { contains: query, mode: 'insensitive' as const } },
+      { key: { contains: query, mode: 'insensitive' as const } },
+    ],
+  } : {}),
+});
+
+export const buildProjectOrderBy = (sort: 'createdAt' | 'name' | 'key', order: 'asc' | 'desc') => {
+  const primary = sort === 'name'
+    ? { name: order }
+    : sort === 'key'
+      ? { key: order }
+      : { createdAt: order };
+  return [primary, { id: 'asc' as const }];
+};
+
 const publicProject = <T extends { webhookSecret: string | null }>(p: T) => {
   const { webhookSecret, ...rest } = p;
   return { ...rest, webhookConfigured: !!webhookSecret };
@@ -34,13 +61,34 @@ const publicProject = <T extends { webhookSecret: string | null }>(p: T) => {
 export const projectsRouter = Router();
 projectsRouter.use(requireAuth);
 
-projectsRouter.get('/', asyncHandler(async (req, res) => {
-  const projects = await prisma.project.findMany({
-    where: { members: { some: { userId: req.user!.id } } },
-    include: { _count: { select: { tasks: true, members: true } }, members: { where: { userId: req.user!.id }, select: { role: true } } },
-    orderBy: { createdAt: 'desc' },
+projectsRouter.get('/', validate(projectListQuerySchema, 'query'), asyncHandler(async (req, res) => {
+  const { q, page, pageSize, sort, order } = projectListQuerySchema.parse(req.query);
+  const where = buildProjectListWhere(req.user!.id, q);
+  const [total, projects] = await Promise.all([
+    prisma.project.count({ where }),
+    prisma.project.findMany({
+      where,
+      include: {
+        _count: { select: { tasks: true, members: true } },
+        members: { where: { userId: req.user!.id }, select: { role: true } },
+      },
+      orderBy: buildProjectOrderBy(sort, order),
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+  ]);
+  const totalPages = Math.ceil(total / pageSize);
+  res.json({
+    projects: projects.map((p) => ({ ...publicProject(p), myRole: p.members[0]?.role, members: undefined })),
+    pagination: {
+      page,
+      pageSize,
+      total,
+      totalPages,
+      hasPrevious: page > 1,
+      hasNext: page < totalPages,
+    },
   });
-  res.json({ projects: projects.map((p) => ({ ...publicProject(p), myRole: p.members[0]?.role, members: undefined })) });
 }));
 
 projectsRouter.post('/', validate(createSchema), asyncHandler(async (req, res) => {
