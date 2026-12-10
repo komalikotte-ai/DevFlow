@@ -28,6 +28,7 @@ export default function Projects() {
     page: 1, pageSize: 12, total: 0, totalPages: 0, hasPrevious: false, hasNext: false,
   });
   const [loading, setLoading] = useState(true);
+  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -46,7 +47,7 @@ export default function Projects() {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [search, page, sort, order]);
+  }, [search, page, sort, order, refresh]);
 
   const applySearch = (event: FormEvent) => {
     event.preventDefault();
@@ -64,7 +65,7 @@ export default function Projects() {
       setPage(1);
       setSearch('');
       setSearchInput('');
-      // The state changes above trigger a fresh list request.
+      setRefresh((current) => current + 1);
     } catch (err) {
       setError(errorMessage(err));
     }
