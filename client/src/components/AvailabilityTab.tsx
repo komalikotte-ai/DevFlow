@@ -3,7 +3,7 @@ import {CalendarOff,Trash2} from 'lucide-react';
 import {api,errorMessage} from '../api/client';
 import {Empty,ErrorBox} from './ui';
 type Entry={id:string;kind:string;startDate:string;endDate:string;note:string;canDelete:boolean;user:{id:string;name:string}};
-export default function AvailabilityTab({projectId,canManage}:{projectId:string;canManage:boolean}){
+export default function AvailabilityTab({projectId}:{projectId:string}){
  const [entries,setEntries]=useState<Entry[]>([]),[form,setForm]=useState({kind:'TIME_OFF',startDate:'',endDate:'',note:''}),[error,setError]=useState('');
  const load=async()=>{try{setEntries((await api.get(`/projects/${projectId}/availability`)).data.entries);}catch(e){setError(errorMessage(e));}};
  useEffect(()=>{void load();},[projectId]);
