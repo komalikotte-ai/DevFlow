@@ -153,3 +153,7 @@ Maintainers can configure response targets in hours for critical, high, medium, 
 
 ## Project data exports
 The Exports tab downloads CSV snapshots for tasks, time entries, milestones, releases, and risks. The API enforces project membership, escapes CSV values (including commas, quotes, and line breaks), and streams a dataset-specific attachment.
+
+
+## Task checklists
+Each task supports an ordered checklist with completion state. Project members can view checklist progress; developers and above can add, complete, reorder, and remove checklist items. Checklist records are deleted with their parent task.
