@@ -55,29 +55,26 @@ risksRouter.get('/projects/:projectId/risks/exposure', requireAuth, asyncHandler
   const projectId = req.params.projectId;
   await assertProjectRole(projectId, req.user!.id);
   const now = new Date();
-  const activeWhere = { projectId, status: { in: ['OPEN', 'MITIGATING'] as const } };
-  const [matrix, overdueReviews, totalActive, critical] = await Promise.all([
-    prisma.projectRisk.groupBy({ by: ['likelihood', 'impact'], where: activeWhere, _count: { _all: true } }),
-    prisma.projectRisk.findMany({
-      where: { ...activeWhere, reviewDate: { lt: now } },
-      select: { id: true, title: true, likelihood: true, impact: true, reviewDate: true, status: true },
-      orderBy: { reviewDate: 'asc' },
-    }),
-    prisma.projectRisk.count({ where: activeWhere }),
-    prisma.projectRisk.count({ where: { ...activeWhere, OR: [{ likelihood: 'CRITICAL' }, { impact: 'CRITICAL' }] } }),
-  ]);
+  const activeRisks = await prisma.projectRisk.findMany({
+    where: { projectId, status: { in: ['OPEN', 'MITIGATING'] } },
+    select: { id: true, title: true, likelihood: true, impact: true, reviewDate: true, status: true },
+  });
   const levels = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
   const cells = levels.flatMap((likelihood) => levels.map((impact) => ({
-    likelihood, impact,
-    count: matrix.find((cell) => cell.likelihood === likelihood && cell.impact === impact)?._count._all ?? 0,
+    likelihood,
+    impact,
+    count: activeRisks.filter((risk) => risk.likelihood === likelihood && risk.impact === impact).length,
   })));
+  const overdueReviews = activeRisks
+    .filter((risk) => risk.reviewDate !== null && risk.reviewDate < now)
+    .sort((a, b) => a.reviewDate!.getTime() - b.reviewDate!.getTime());
   const ranked = cells.map((cell) => ({
     ...cell,
     exposure: (levels.indexOf(cell.likelihood) + 1) * (levels.indexOf(cell.impact) + 1) * cell.count,
   })).sort((a, b) => b.exposure - a.exposure);
   res.json({
-    totalActive,
-    critical,
+    totalActive: activeRisks.length,
+    critical: activeRisks.filter((risk) => risk.likelihood === 'CRITICAL' || risk.impact === 'CRITICAL').length,
     overdueReviewCount: overdueReviews.length,
     matrix: cells,
     highestExposure: ranked.slice(0, 5),
