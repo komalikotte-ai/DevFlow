@@ -55,3 +55,23 @@ notificationsRouter.patch('/:id/read', asyncHandler(async (req, res) => {
   await prisma.notification.updateMany({ where: { id: req.params.id, userId: req.user!.id }, data: { read: true } });
   res.status(204).end();
 }));
+
+const activitySummaryQuery = z.object({ days: z.coerce.number().int().min(1).max(90).default(30) });
+/** Summarize the signed-in user's notification volume and unread backlog. */
+notificationsRouter.get('/summary', validate(activitySummaryQuery, 'query'), asyncHandler(async (req, res) => {
+  const { days } = activitySummaryQuery.parse(req.query);
+  const since = new Date(Date.now() - days * 864e5);
+  const [recent, unreadTotal] = await Promise.all([
+    prisma.notification.findMany({ where: { userId: req.user!.id, createdAt: { gte: since } },
+      select: { type: true, read: true, createdAt: true } }),
+    prisma.notification.count({ where: { userId: req.user!.id, read: false } }),
+  ]);
+  const byType = new Map<string, { type: string; total: number; unread: number }>();
+  for (const item of recent) {
+    const value = byType.get(item.type) ?? { type: item.type, total: 0, unread: 0 };
+    value.total += 1; if (!item.read) value.unread += 1; byType.set(item.type, value);
+  }
+  res.json({ windowDays: days, since, total: recent.length, unreadTotal,
+    read: recent.filter((item) => item.read).length, unreadInWindow: recent.filter((item) => !item.read).length,
+    byType: [...byType.values()].sort((a, b) => b.total - a.total) });
+}));
