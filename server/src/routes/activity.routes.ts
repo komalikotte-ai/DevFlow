@@ -115,3 +115,30 @@ activityRouter.get('/projects/:projectId/activity/daily', requireAuth, validate(
     .map((item) => ({ date: item.date, events: item.events, contributors: item.actors.size }));
   res.json({ windowDays: days, totalEvents: events.length, activeDays: series.length, series });
 }));
+
+const advancedActivityQuery = z.object({
+  actorId: z.string().min(1).max(64).optional(),
+  action: z.string().trim().min(1).max(80).optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  cursor: z.string().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+}).refine((value) => !value.from || !value.to || value.from <= value.to, { message: 'from must be before to' });
+/** Filter the activity stream without downloading unrelated project events. */
+activityRouter.get('/projects/:projectId/activity/filter', requireAuth, validate(advancedActivityQuery, 'query'), asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const query = advancedActivityQuery.parse(req.query);
+  const rows = await prisma.activityEvent.findMany({
+    where: { projectId, actorId: query.actorId, action: query.action,
+      createdAt: query.from || query.to ? { gte: query.from, lte: query.to } : undefined },
+    include: { actor: { select: { id: true, name: true } } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: query.limit + 1,
+    ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
+  });
+  const hasMore = rows.length > query.limit;
+  const events = hasMore ? rows.slice(0, query.limit) : rows;
+  res.json({ events, nextCursor: hasMore ? events[events.length - 1]?.id ?? null : null,
+    filters: { actorId: query.actorId ?? null, action: query.action ?? null, from: query.from ?? null, to: query.to ?? null } });
+}));
