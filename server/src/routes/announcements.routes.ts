@@ -38,3 +38,16 @@ announcementsRouter.delete('/announcements/:id',requireAuth,asyncHandler(async(r
  emitToProject(current.projectId,'project:announcement',{action:'deleted',id:current.id});
  res.status(204).end();
 }));
+
+/** Help maintainers review expired notices and notices nearing their expiry date. */
+announcementsRouter.get('/projects/:projectId/announcements/expiry-queue',requireAuth,asyncHandler(async(req,res)=>{
+ const projectId=req.params.projectId;
+ await assertProjectRole(projectId,req.user!.id,'MAINTAINER');
+ const now=new Date();
+ const horizon=new Date(now.getTime()+7*864e5);
+ const [expired, expiring]=await Promise.all([
+  prisma.projectAnnouncement.findMany({where:{projectId,expiresAt:{lt:now}},include:{author:{select:{id:true,name:true}}},orderBy:{expiresAt:'asc'},take:100}),
+  prisma.projectAnnouncement.findMany({where:{projectId,expiresAt:{gte:now,lte:horizon}},include:{author:{select:{id:true,name:true}}},orderBy:{expiresAt:'asc'},take:100}),
+ ]);
+ res.json({summary:{expired:expired.length,expiringWithinSevenDays:expiring.length},expired,expiring});
+}));
