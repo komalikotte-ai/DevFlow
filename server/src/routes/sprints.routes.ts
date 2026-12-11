@@ -44,6 +44,31 @@ sprintsRouter.get('/projects/:projectId/sprints', requireAuth, asyncHandler(asyn
   });
 }));
 
+sprintsRouter.get('/projects/:projectId/sprints/velocity', requireAuth, asyncHandler(async (req, res) => {
+  await assertProjectRole(req.params.projectId, req.user!.id);
+  const limit = Math.min(20, Math.max(1, Number.parseInt(String(req.query.limit ?? '8'), 10) || 8));
+  const sprints = await prisma.sprint.findMany({
+    where: { projectId: req.params.projectId, status: 'COMPLETED' },
+    include: { tasks: { select: { status: true, points: true } } },
+    orderBy: [{ endDate: 'desc' }, { createdAt: 'desc' }],
+    take: limit,
+  });
+  const history = sprints.reverse().map((sprint) => {
+    const committedPoints = sprint.tasks.reduce((sum, task) => sum + (task.points ?? 0), 0);
+    const completedPoints = sprint.tasks.filter((task) => task.status === 'DONE')
+      .reduce((sum, task) => sum + (task.points ?? 0), 0);
+    return {
+      id: sprint.id, name: sprint.name, startDate: sprint.startDate, endDate: sprint.endDate,
+      taskCount: sprint.tasks.length, committedPoints, completedPoints,
+      completionPercent: committedPoints === 0 ? 0 : Math.round(completedPoints / committedPoints * 100),
+    };
+  });
+  const averageCompletedPoints = history.length
+    ? Math.round(history.reduce((sum, sprint) => sum + sprint.completedPoints, 0) / history.length * 10) / 10
+    : 0;
+  res.json({ sprints: history, summary: { completedSprints: history.length, averageCompletedPoints } });
+}));
+
 sprintsRouter.post('/projects/:projectId/sprints', requireAuth, validate(createSchema), asyncHandler(async (req, res) => {
   await assertProjectRole(req.params.projectId, req.user!.id, 'MAINTAINER');
   const sprint = await prisma.sprint.create({ data: { ...req.body, projectId: req.params.projectId } });
