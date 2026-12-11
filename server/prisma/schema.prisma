@@ -75,6 +75,7 @@ model User {
   requestedTaskApprovals TaskApproval[] @relation("ApprovalRequester")
   reviewedTaskApprovals TaskApproval[] @relation("ApprovalReviewer")
   sprintScopeChanges SprintScopeChange[] @relation("SprintScopeActor")
+  availabilityEntries ProjectAvailability[]
 }
 
 model Project {
@@ -102,6 +103,7 @@ model Project {
   slaPolicy     ProjectSlaPolicy?
   announcements ProjectAnnouncement[]
   decisions ArchitectureDecision[]
+  availabilityEntries ProjectAvailability[]
   activityEvents ActivityEvent[]
 }
 
@@ -540,6 +542,12 @@ enum SprintScopeChangeType {
   REMOVED
 }
 
+enum AvailabilityKind {
+  TIME_OFF
+  LIMITED
+  FOCUS
+}
+
 enum DecisionStatus {
   PROPOSED
   ACCEPTED
@@ -594,4 +602,20 @@ model SprintScopeChange {
   sprint     Sprint                 @relation(fields: [sprintId], references: [id], onDelete: Cascade)
   actor      User?                  @relation("SprintScopeActor", fields: [actorId], references: [id], onDelete: SetNull)
   @@index([sprintId, createdAt])
+}
+
+
+model ProjectAvailability {
+  id        String           @id @default(cuid())
+  projectId String
+  userId    String
+  kind      AvailabilityKind
+  startDate DateTime
+  endDate   DateTime
+  note      String           @default("")
+  createdAt DateTime         @default(now())
+  project   Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([projectId, startDate, endDate])
+  @@index([userId, startDate])
 }
