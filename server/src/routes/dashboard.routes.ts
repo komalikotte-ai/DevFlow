@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma';
 import { asyncHandler } from '../utils/asyncHandler';
 import { requireAuth } from '../middleware/auth';
 import { cacheGet, cacheSet } from '../lib/redis';
+import { assertProjectRole } from '../services/access';
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireAuth);
@@ -54,4 +55,43 @@ dashboardRouter.get('/', asyncHandler(async (req, res) => {
   };
   await cacheSet(cacheKey, payload, 30);
   res.json(payload);
+}));
+
+/**
+ * Project health combines delivery signals with operational risk. The score is
+ * intentionally transparent: every penalty is returned so teams can act on it.
+ */
+dashboardRouter.get('/projects/:projectId/health', asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const now = new Date();
+  const [statuses, overdueTasks, criticalRisks, openRisks, overdueMilestones, pendingApprovals] = await Promise.all([
+    prisma.task.groupBy({ by: ['status'], where: { projectId }, _count: { _all: true } }),
+    prisma.task.count({ where: { projectId, status: { not: 'DONE' }, dueDate: { lt: now } } }),
+    prisma.projectRisk.count({ where: { projectId, status: { in: ['OPEN', 'MITIGATING'] }, OR: [{ likelihood: 'CRITICAL' }, { impact: 'CRITICAL' }] } }),
+    prisma.projectRisk.count({ where: { projectId, status: { in: ['OPEN', 'MITIGATING'] } } }),
+    prisma.projectMilestone.count({ where: { projectId, status: { not: 'COMPLETED' }, targetDate: { lt: now } } }),
+    prisma.taskApproval.count({ where: { task: { projectId }, status: 'PENDING' } }),
+  ]);
+  const byStatus = { TODO: 0, IN_PROGRESS: 0, IN_REVIEW: 0, DONE: 0 };
+  for (const item of statuses) byStatus[item.status] = item._count._all;
+  const totalTasks = Object.values(byStatus).reduce((sum, value) => sum + value, 0);
+  const completionRate = totalTasks ? Math.round(byStatus.DONE / totalTasks * 100) : 0;
+  const penalties = [
+    { signal: 'overdueTasks', count: overdueTasks, points: Math.min(30, overdueTasks * 3) },
+    { signal: 'criticalRisks', count: criticalRisks, points: Math.min(25, criticalRisks * 8) },
+    { signal: 'openRisks', count: openRisks, points: Math.min(15, Math.max(0, openRisks - criticalRisks) * 2) },
+    { signal: 'overdueMilestones', count: overdueMilestones, points: Math.min(20, overdueMilestones * 5) },
+    { signal: 'pendingApprovals', count: pendingApprovals, points: Math.min(10, pendingApprovals * 2) },
+  ];
+  const score = Math.max(0, 100 - penalties.reduce((sum, item) => sum + item.points, 0));
+  res.json({
+    score,
+    status: score >= 80 ? 'HEALTHY' : score >= 55 ? 'AT_RISK' : 'CRITICAL',
+    completionRate,
+    totalTasks,
+    byStatus,
+    penalties,
+    generatedAt: now.toISOString(),
+  });
 }));
