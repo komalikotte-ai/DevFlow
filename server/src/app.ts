@@ -29,6 +29,7 @@ import { attachmentsRouter } from './routes/attachments.routes';
 import { workloadRouter } from './routes/workload.routes';
 import { documentsRouter } from './routes/documents.routes';
 import { risksRouter } from './routes/risks.routes';
+import { slaRouter } from './routes/sla.routes';
 
 export function createApp() {
   const app = express();
@@ -61,6 +62,7 @@ export function createApp() {
   app.use('/api', workloadRouter);
   app.use('/api', documentsRouter);
   app.use('/api', risksRouter);
+  app.use('/api', slaRouter);
   app.use('/api', taskWatchersRouter);
   app.use('/api', tasksRouter);
   app.use('/api', sprintsRouter);
