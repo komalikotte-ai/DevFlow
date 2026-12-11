@@ -177,3 +177,7 @@ Sprint scope changes are recorded when tasks enter or leave a sprint, including 
 
 ## Team availability
 Project members can record their own time off, limited availability, and focus periods. Overlapping periods for the same member are rejected. Maintainers can remove any entry; members can remove their own entries. The planner is project-scoped and visible to all project members.
+
+
+## Shared project labels
+Maintainers can define a project label catalog with color and description. The catalog reports current task usage counts and provides a consistent naming reference alongside the existing flexible task-label field.
