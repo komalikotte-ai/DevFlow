@@ -41,3 +41,34 @@ workloadRouter.get('/projects/:projectId/workload', requireAuth, validate(queryS
   ]);
   res.json({ ...buildWorkload(members, tasks), filters: { sprintId: query.sprintId ?? null, dueBefore: query.dueBefore ?? null, dueAfter: query.dueAfter ?? null } });
 }));
+
+const forecastQuery = z.object({ days: z.coerce.number().int().min(7).max(90).default(30) });
+/** Forecast assigned and unassigned effort due within a bounded planning window. */
+workloadRouter.get('/projects/:projectId/workload/forecast', requireAuth, validate(forecastQuery, 'query'), asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const { days } = forecastQuery.parse(req.query);
+  const now = new Date();
+  const end = new Date(now.getTime() + days * 864e5);
+  const [members, tasks] = await Promise.all([
+    prisma.projectMember.findMany({ where: { projectId }, include: { user: { select: { id: true, name: true } } } }),
+    prisma.task.findMany({ where: { projectId, status: { not: 'DONE' }, dueDate: { not: null, lte: end } },
+      select: { id: true, number: true, title: true, points: true, dueDate: true, assigneeId: true, priority: true },
+      orderBy: [{ dueDate: 'asc' }, { priority: 'desc' }] }),
+  ]);
+  const people = new Map(members.map((member) => [member.user.id, { user: member.user, taskCount: 0, estimatedPoints: 0, unestimated: 0, tasks: [] as typeof tasks }]));
+  const unassigned = { user: null, taskCount: 0, estimatedPoints: 0, unestimated: 0, tasks: [] as typeof tasks };
+  for (const task of tasks) {
+    const bucket = task.assigneeId ? people.get(task.assigneeId) : undefined;
+    const target = bucket ?? unassigned;
+    target.taskCount += 1;
+    target.estimatedPoints += task.points ?? 0;
+    if (task.points === null) target.unestimated += 1;
+    target.tasks.push(task);
+  }
+  const assigned = [...people.values()].filter((item) => item.taskCount > 0);
+  res.json({ window: { start: now, end, days }, summary: {
+    tasks: tasks.length, estimatedPoints: tasks.reduce((sum, task) => sum + (task.points ?? 0), 0),
+    unestimated: tasks.filter((task) => task.points === null).length, unassigned: unassigned.taskCount,
+  }, assignees: assigned, unassigned });
+}));
