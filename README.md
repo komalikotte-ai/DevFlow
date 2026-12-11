@@ -181,3 +181,7 @@ Project members can record their own time off, limited availability, and focus p
 
 ## Shared project labels
 Maintainers can define a project label catalog with color and description. The catalog reports current task usage counts and provides a consistent naming reference alongside the existing flexible task-label field.
+
+
+## Task aging report
+The project task aging endpoint highlights inactive and overdue open work, with summaries by task status and assignee. It excludes completed tasks, supports a configurable stale threshold (1–365 days) and caps each response at 500 tasks. Example: `GET /api/projects/:projectId/task-aging?staleDays=7&limit=100`. The response includes task age, inactivity duration, overdue/stale flags, and grouped totals. Access requires project membership.
