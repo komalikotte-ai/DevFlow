@@ -101,3 +101,7 @@ Users can configure task updates, comments, assignments, code reviews, and GitHu
 
 ## Reusable task templates
 Project maintainers can create, edit, and delete reusable task templates. Templates preserve a task description, priority, point estimate, and normalized labels. Developers can instantiate a template into a new task; the server allocates its project task number transactionally and scopes templates to the selected project. API: `GET/POST /api/projects/:projectId/task-templates`, `PATCH/DELETE /api/task-templates/:id`, and `POST /api/projects/:projectId/tasks/from-template/:templateId`.
+
+
+## GitHub sync reliability
+Manual repository sync reads up to five pages of 100 commits and pull requests, rather than silently stopping at the first 30 records. Requests use a 12-second timeout and bounded retries for transient server/rate-limit responses. Configure `GITHUB_TOKEN` for private repositories and higher API quotas; repeated rate limiting returns a clear 429 response.
