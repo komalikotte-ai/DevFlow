@@ -88,3 +88,24 @@ approvalsRouter.get('/projects/:projectId/approvals/report', requireAuth, asyncH
     })),
   });
 }));
+
+const reviewerInboxQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(30) });
+/** Give each reviewer a focused list of approvals awaiting their decision. */
+approvalsRouter.get('/approvals/inbox', requireAuth, validate(reviewerInboxQuery, 'query'), asyncHandler(async (req, res) => {
+  const { limit } = reviewerInboxQuery.parse(req.query);
+  const approvals = await prisma.taskApproval.findMany({
+    where: { reviewerId: req.user!.id, status: 'PENDING' },
+    include: { task: { select: { id: true, number: true, title: true, status: true, priority: true,
+      project: { select: { id: true, key: true, name: true } } } },
+      requester: { select: { id: true, name: true } } },
+    orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }],
+    take: limit + 1,
+  });
+  const now = new Date();
+  const hasMore = approvals.length > limit;
+  const items = hasMore ? approvals.slice(0, limit) : approvals;
+  res.json({ pending: items.length, hasMore, approvals: items.map((item) => ({
+    id: item.id, task: item.task, requester: item.requester, note: item.note,
+    requestedAt: item.requestedAt, ageHours: Math.round((now.getTime() - item.requestedAt.getTime()) / 36e5 * 10) / 10,
+  })) });
+}));
