@@ -8,18 +8,50 @@ import { notify } from './notifications';
 
 const API = 'https://api.github.com';
 
+export function githubPagePath(path: string, page: number, perPage = 100) {
+  const url = new URL(path, API);
+  url.searchParams.set('per_page', String(perPage));
+  url.searchParams.set('page', String(page));
+  return url.pathname + url.search;
+}
+
 async function gh<T>(path: string): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
-    headers: {
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'DevFlow',
-      ...(env.GITHUB_TOKEN ? { Authorization: `Bearer ${env.GITHUB_TOKEN}` } : {}),
-    },
-  });
-  if (res.status === 404) throw new HttpError(404, 'GitHub repository not found (or private without a token)');
-  if (res.status === 403) throw new HttpError(429, 'GitHub API rate limit reached – set GITHUB_TOKEN');
-  if (!res.ok) throw new HttpError(502, `GitHub API error (${res.status})`);
-  return (await res.json()) as T;
+  let lastStatus = 0;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetch(`${API}${path}`, {
+      signal: AbortSignal.timeout(12_000),
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'DevFlow',
+        ...(env.GITHUB_TOKEN ? { Authorization: `Bearer ${env.GITHUB_TOKEN}` } : {}),
+      },
+    });
+    if (res.ok) return (await res.json()) as T;
+    lastStatus = res.status;
+    if (res.status === 404) throw new HttpError(404, 'GitHub repository not found (or private without a token)');
+    const rateLimited = res.status === 403 || res.status === 429;
+    const retryable = rateLimited || [500, 502, 503, 504].includes(res.status);
+    if (!retryable || attempt === 2) {
+      if (rateLimited) throw new HttpError(429, 'GitHub API rate limit reached – configure GITHUB_TOKEN or retry later');
+      throw new HttpError(502, `GitHub API error (${res.status})`);
+    }
+    const retryAfter = Number(res.headers.get('retry-after') ?? 0);
+    const resetAt = Number(res.headers.get('x-ratelimit-reset') ?? 0);
+    const resetDelay = resetAt > 0 ? Math.max(0, resetAt * 1000 - Date.now()) : 0;
+    const delay = Math.min(5_000, Math.max(retryAfter * 1000, resetDelay, 250 * (2 ** attempt)));
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+  throw new HttpError(502, `GitHub request failed after retries (${lastStatus})`);
+}
+
+async function ghPaginated<T>(path: string, maxPages = 5): Promise<T[]> {
+  const all: T[] = [];
+  for (let page = 1; page <= maxPages; page++) {
+    const batch = await gh<T[]>(githubPagePath(path, page));
+    all.push(...batch);
+    if (batch.length < 100) break;
+  }
+  return all;
 }
 
 export function verifySignature(secret: string, rawBody: Buffer | undefined, signature: string | undefined) {
@@ -63,8 +95,8 @@ export async function syncRepo(project: Project) {
   if (!project.githubRepo) throw new HttpError(400, 'No GitHub repository configured for this project');
   const repo = project.githubRepo;
   const [commits, pulls] = await Promise.all([
-    gh<any[]>(`/repos/${repo}/commits?per_page=30`),
-    gh<any[]>(`/repos/${repo}/pulls?state=all&per_page=30`),
+    ghPaginated<any>(`/repos/${repo}/commits`),
+    ghPaginated<any>(`/repos/${repo}/pulls?state=all`),
   ]);
   for (const c of commits) {
     await upsertCommit(project.id, {
