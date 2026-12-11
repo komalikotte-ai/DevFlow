@@ -137,3 +137,7 @@ Attach external design documents, specifications, and evidence links to tasks. O
 
 ## Team workload analytics
 The Workload tab summarizes open tasks, completed tasks, open story points, overdue work, and unassigned tasks by project member. It is a current-state view and deliberately does not claim to represent working hours or a fixed capacity target.
+
+
+## Project knowledge base
+The Docs tab provides lightweight project pages for onboarding notes, architecture decisions, setup instructions, and runbooks. Pages are project-scoped; developers can create and edit their own pages, while maintainers can moderate pages created by others.
