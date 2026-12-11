@@ -155,3 +155,29 @@ githubRouter.get('/projects/:projectId/github/contributors', requireAuth, asyncH
   res.json({ windowDays: days, since, totalCommits: commits.length,
     contributors: [...authors.values()].sort((a, b) => b.commits - a.commits), commits });
 }));
+
+/** Help maintainers chase open pull requests that have not received a useful review. */
+githubRouter.get('/projects/:projectId/github/review-queue', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const pulls = await prisma.pullRequest.findMany({
+    where: { projectId, state: 'open' },
+    include: { reviews: { include: { reviewer: { select: { id: true, name: true } } }, orderBy: { createdAt: 'desc' } } },
+    orderBy: { openedAt: 'asc' },
+    take: 100,
+  });
+  const now = new Date();
+  const queue = pulls.map((pull) => {
+    const latestReview = pull.reviews[0] ?? null;
+    const changesRequested = pull.reviews.some((review) => review.status === 'CHANGES_REQUESTED');
+    const approved = pull.reviews.some((review) => review.status === 'APPROVED');
+    const ageHours = Math.max(0, Math.round((now.getTime() - pull.openedAt.getTime()) / 36e5));
+    return { id: pull.id, number: pull.number, title: pull.title, authorLogin: pull.authorLogin,
+      branch: pull.branch, url: pull.url, openedAt: pull.openedAt, ageHours,
+      reviewCount: pull.reviews.length, latestReview, changesRequested, approved,
+      needsReview: pull.reviews.length === 0, needsAuthorUpdate: changesRequested && !approved };
+  }).filter((pull) => pull.needsReview || pull.needsAuthorUpdate || !pull.approved);
+  res.json({ totalOpenPullRequests: pulls.length, requiringAttention: queue.length,
+    unreviewed: queue.filter((pull) => pull.needsReview).length,
+    changesRequested: queue.filter((pull) => pull.changesRequested).length, queue });
+}));
