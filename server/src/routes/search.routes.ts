@@ -12,14 +12,19 @@ searchRouter.get('/search', requireAuth, validate(searchSchema, 'query'), asyncH
   const { q, limit } = searchSchema.parse(req.query);
   const contains = { contains: q, mode: 'insensitive' as const };
   const memberScope = { members: { some: { userId: req.user!.id } } };
-  const [projects, tasks, pulls] = await Promise.all([
+  const [projects, tasks, pulls, documents, comments] = await Promise.all([
     prisma.project.findMany({ where: { ...memberScope, OR: [{ name: contains }, { key: contains }, { description: contains }] }, select: { id: true, name: true, key: true }, take: limit, orderBy: { name: 'asc' } }),
     prisma.task.findMany({ where: { project: memberScope, OR: [{ title: contains }, { description: contains }, { labels: { has: q.toLowerCase() } }] }, select: { id: true, title: true, number: true, status: true, project: { select: { id: true, key: true, name: true } } }, take: limit, orderBy: { updatedAt: 'desc' } }),
     prisma.pullRequest.findMany({ where: { project: memberScope, OR: [{ title: contains }, { authorLogin: contains }, { branch: contains }] }, select: { id: true, number: true, title: true, state: true, url: true, project: { select: { id: true, key: true, name: true } } }, take: limit, orderBy: { openedAt: 'desc' } }),
+    prisma.projectDocument.findMany({ where: { project: memberScope, OR: [{ title: contains }, { content: contains }] }, select: { id: true, title: true, updatedAt: true, project: { select: { id: true, key: true, name: true } } }, take: limit, orderBy: { updatedAt: 'desc' } }),
+    prisma.comment.findMany({ where: { task: { project: memberScope }, body: contains }, select: { id: true, body: true, createdAt: true, task: { select: { id: true, number: true, title: true, project: { select: { id: true, key: true, name: true } } } } }, take: limit, orderBy: { createdAt: 'desc' } }),
   ]);
-  res.json({ query: q, results: {
+  const results = {
     projects: projects.map((p) => ({ ...p, type: 'project' })),
     tasks: tasks.map((t) => ({ ...t, type: 'task' })),
     pullRequests: pulls.map((p) => ({ ...p, type: 'pullRequest' })),
-  }, total: projects.length + tasks.length + pulls.length });
+    documents: documents.map((d) => ({ ...d, type: 'document' })),
+    comments: comments.map((c) => ({ ...c, type: 'comment' })),
+  };
+  res.json({ query: q, results, total: Object.values(results).reduce((sum, group) => sum + group.length, 0) });
 }));
