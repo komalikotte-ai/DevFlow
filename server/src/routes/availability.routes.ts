@@ -79,3 +79,27 @@ availabilityRouter.get('/projects/:projectId/availability/summary', requireAuth,
     members: byMember,
   });
 }));
+
+const coverageQuery = z.object({ from: z.coerce.date(), days: z.coerce.number().int().min(1).max(31).default(14) });
+/** Build a daily team coverage series for sprint and meeting planning. */
+availabilityRouter.get('/projects/:projectId/availability/coverage', requireAuth, validate(coverageQuery, 'query'), asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const { from, days } = coverageQuery.parse(req.query);
+  const start = new Date(from); start.setUTCHours(0, 0, 0, 0);
+  const end = new Date(start); end.setUTCDate(end.getUTCDate() + days);
+  const [members, entries] = await Promise.all([
+    prisma.projectMember.findMany({ where: { projectId }, select: { userId: true } }),
+    prisma.projectAvailability.findMany({ where: { projectId, startDate: { lt: end }, endDate: { gte: start } },
+      select: { userId: true, kind: true, startDate: true, endDate: true } }),
+  ]);
+  const series = Array.from({ length: days }, (_, index) => {
+    const date = new Date(start); date.setUTCDate(date.getUTCDate() + index);
+    const active = entries.filter((entry) => entry.startDate < new Date(date.getTime() + 864e5) && entry.endDate >= date);
+    const count = (kind: 'TIME_OFF' | 'LIMITED' | 'FOCUS') => new Set(active.filter((entry) => entry.kind === kind).map((entry) => entry.userId)).size;
+    const timeOff = count('TIME_OFF');
+    return { date: date.toISOString().slice(0, 10), teamSize: members.length, timeOff,
+      limited: count('LIMITED'), focus: count('FOCUS'), available: Math.max(0, members.length - timeOff) };
+  });
+  res.json({ range: { from: start, days }, teamSize: members.length, coverage: series });
+}));
