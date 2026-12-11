@@ -39,6 +39,7 @@ import { sprintScopeRouter } from './routes/sprintScope.routes';
 import { availabilityRouter } from './routes/availability.routes';
 import { labelsRouter } from './routes/labels.routes';
 import { cloneProjectRouter } from './routes/cloneProject.routes';
+import { dashboardPreferencesRouter } from './routes/dashboardPreferences.routes';
 
 export function createApp() {
   const app = express();
@@ -81,6 +82,7 @@ export function createApp() {
   app.use('/api', availabilityRouter);
   app.use('/api', labelsRouter);
   app.use('/api', cloneProjectRouter);
+  app.use('/api', dashboardPreferencesRouter);
   app.use('/api', taskWatchersRouter);
   app.use('/api', tasksRouter);
   app.use('/api', sprintsRouter);
