@@ -56,6 +56,7 @@ model User {
   createdDependencies TaskDependency[] @relation("DependencyCreator")
   taskWatches        TaskWatcher[]
   activityEvents     ActivityEvent[] @relation("ActivityActor")
+  notificationPreference NotificationPreference?
 }
 
 model Project {
@@ -237,4 +238,17 @@ model ActivityEvent {
   actor      User?    @relation("ActivityActor", fields: [actorId], references: [id], onDelete: SetNull)
   @@index([projectId, createdAt])
   @@index([entityType, entityId])
+}
+
+
+model NotificationPreference {
+  id             String  @id @default(cuid())
+  userId         String  @unique
+  taskUpdates    Boolean @default(true)
+  comments       Boolean @default(true)
+  assignments    Boolean @default(true)
+  codeReviews    Boolean @default(true)
+  githubActivity Boolean @default(true)
+  user           User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updatedAt      DateTime @updatedAt
 }

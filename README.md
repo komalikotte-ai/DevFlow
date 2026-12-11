@@ -93,3 +93,7 @@ Any project member can follow or unfollow a task independently of assignment. Wa
 
 ## Project activity timeline
 The Activity tab records task creation, updates, deletion, and comments with actor, event type, timestamp, and relevant metadata. The API is project-role scoped and uses cursor pagination (up to 50 records per request): `GET /api/projects/:projectId/activity?limit=25&cursor=<event-id>`. Activity events are retained independently of the task record so task deletion does not erase its history.
+
+
+## Notification preferences
+Users can configure task updates, comments, assignments, code reviews, and GitHub activity independently from the Notifications page. Preferences are stored per user and applied at notification creation time. Read or update them through `GET /api/notifications/preferences` and `PATCH /api/notifications/preferences`.
