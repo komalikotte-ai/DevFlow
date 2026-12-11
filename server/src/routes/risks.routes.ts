@@ -49,3 +49,38 @@ risksRouter.delete('/risks/:id', requireAuth, asyncHandler(async (req, res) => {
   emitToProject(risk.projectId, 'task:changed', { action: 'risk-deleted' });
   res.status(204).end();
 }));
+
+/** Aggregate open risk exposure by likelihood/impact and surface overdue reviews. */
+risksRouter.get('/projects/:projectId/risks/exposure', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const now = new Date();
+  const activeWhere = { projectId, status: { in: ['OPEN', 'MITIGATING'] as const } };
+  const [matrix, overdueReviews, totalActive, critical] = await Promise.all([
+    prisma.projectRisk.groupBy({ by: ['likelihood', 'impact'], where: activeWhere, _count: { _all: true } }),
+    prisma.projectRisk.findMany({
+      where: { ...activeWhere, reviewDate: { lt: now } },
+      select: { id: true, title: true, likelihood: true, impact: true, reviewDate: true, status: true },
+      orderBy: { reviewDate: 'asc' },
+    }),
+    prisma.projectRisk.count({ where: activeWhere }),
+    prisma.projectRisk.count({ where: { ...activeWhere, OR: [{ likelihood: 'CRITICAL' }, { impact: 'CRITICAL' }] } }),
+  ]);
+  const levels = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
+  const cells = levels.flatMap((likelihood) => levels.map((impact) => ({
+    likelihood, impact,
+    count: matrix.find((cell) => cell.likelihood === likelihood && cell.impact === impact)?._count._all ?? 0,
+  })));
+  const ranked = cells.map((cell) => ({
+    ...cell,
+    exposure: (levels.indexOf(cell.likelihood) + 1) * (levels.indexOf(cell.impact) + 1) * cell.count,
+  })).sort((a, b) => b.exposure - a.exposure);
+  res.json({
+    totalActive,
+    critical,
+    overdueReviewCount: overdueReviews.length,
+    matrix: cells,
+    highestExposure: ranked.slice(0, 5),
+    overdueReviews,
+  });
+}));
