@@ -35,3 +35,20 @@ labelsRouter.delete('/labels/:id',requireAuth,asyncHandler(async(req,res)=>{
  await prisma.projectLabel.delete({where:{id:label.id}});
  res.status(204).end();
 }));
+
+/** Find unused catalog labels and task labels that are not registered in the catalog. */
+labelsRouter.get('/projects/:projectId/labels/audit',requireAuth,asyncHandler(async(req,res)=>{
+ const projectId=req.params.projectId;
+ await assertProjectRole(projectId,req.user!.id);
+ const [catalog,tasks]=await Promise.all([
+  prisma.projectLabel.findMany({where:{projectId},orderBy:{name:'asc'}}),
+  prisma.task.findMany({where:{projectId},select:{labels:true}}),
+ ]);
+ const usage=new Map<string,number>();
+ for(const task of tasks) for(const name of new Set(task.labels)) usage.set(name,(usage.get(name)??0)+1);
+ const catalogNames=new Set(catalog.map(label=>label.name));
+ const unused=catalog.filter(label=>(usage.get(label.name)??0)===0);
+ const unregistered=[...usage.entries()].filter(([name])=>!catalogNames.has(name)).map(([name,count])=>({name,count})).sort((a,b)=>b.count-a.count);
+ res.json({summary:{catalogLabels:catalog.length,usedCatalogLabels:catalog.length-unused.length,unusedLabels:unused.length,unregisteredLabels:unregistered.length},
+  unused:unused.map(label=>({...label,usageCount:0})),unregistered:unregistered.map(label=>({...label,registered:false}))});
+}));
