@@ -185,3 +185,6 @@ Maintainers can define a project label catalog with color and description. The c
 
 ## Task aging report
 The project task aging endpoint highlights inactive and overdue open work, with summaries by task status and assignee. It excludes completed tasks, supports a configurable stale threshold (1–365 days) and caps each response at 500 tasks. Example: `GET /api/projects/:projectId/task-aging?staleDays=7&limit=100`. The response includes task age, inactivity duration, overdue/stale flags, and grouped totals. Access requires project membership.
+
+## Task flow analytics
+The project task flow endpoint summarizes recorded status transitions, daily transition volume, completed-task throughput, and average elapsed time from task creation to its first recorded completion. It defaults to the latest 30 days and accepts an optional `from` and `to` ISO date range capped at 90 days. Example: `GET /api/projects/:projectId/task-flow?from=2026-12-01&to=2026-12-31`. Access requires project membership. Cycle time is calculated from available status-history records and is not a work-hours metric.
