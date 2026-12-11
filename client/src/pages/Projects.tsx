@@ -28,13 +28,14 @@ export default function Projects() {
     page: 1, pageSize: 12, total: 0, totalPages: 0, hasPrevious: false, hasNext: false,
   });
   const [loading, setLoading] = useState(true);
+  const [includeArchived, setIncludeArchived] = useState(false);
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError('');
-    api.get('/projects', { params: { q: search || undefined, page, pageSize: 12, sort, order } })
+    api.get('/projects', { params: { q: search || undefined, page, pageSize: 12, sort, order, includeArchived } })
       .then((response) => {
         if (!active) return;
         setProjects(response.data.projects);
@@ -47,7 +48,7 @@ export default function Projects() {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [search, page, sort, order, refresh]);
+  }, [search, page, sort, order, refresh, includeArchived]);
 
   const applySearch = (event: FormEvent) => {
     event.preventDefault();
@@ -119,7 +120,7 @@ export default function Projects() {
                 <span className="rounded bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">{project.key}</span>
                 <span className="text-xs text-slate-500">{project.myRole}</span>
               </div>
-              <h2 className="font-semibold">{project.name}</h2>
+              <h2 className="font-semibold">{project.name}{project.archivedAt && <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">ARCHIVED</span>}</h2>
               <p className="mt-1 line-clamp-2 text-sm text-slate-600">{project.description || 'No description'}</p>
               <p className="mt-4 flex items-center gap-4 text-xs text-slate-500"><span>{project._count?.tasks ?? 0} tasks</span><span className="flex items-center gap-1"><Users size={12} />{project._count?.members ?? 0}</span></p>
             </Link>
