@@ -68,6 +68,7 @@ model User {
   createdGoals ProjectGoal[] @relation("GoalCreator")
   authoredRetrospectives SprintRetrospective[] @relation("RetrospectiveAuthor")
   authoredDocuments ProjectDocument[] @relation("DocumentAuthor")
+  reportedRisks ProjectRisk[] @relation("RiskReporter")
   taskAttachments TaskAttachment[] @relation("AttachmentUploader")
 }
 
@@ -92,6 +93,7 @@ model Project {
   goals         ProjectGoal[]
   releases      ProjectRelease[]
   documents     ProjectDocument[]
+  risks         ProjectRisk[]
   activityEvents ActivityEvent[]
 }
 
@@ -439,4 +441,37 @@ model ProjectDocument {
   author      User     @relation("DocumentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
   @@unique([projectId, title])
   @@index([projectId, updatedAt])
+}
+
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum RiskStatus {
+  OPEN
+  MITIGATING
+  ACCEPTED
+  CLOSED
+}
+
+model ProjectRisk {
+  id          String     @id @default(cuid())
+  projectId   String
+  reporterId  String
+  title       String
+  description String     @default("")
+  mitigation  String     @default("")
+  likelihood  RiskLevel  @default(MEDIUM)
+  impact      RiskLevel  @default(MEDIUM)
+  status      RiskStatus @default(OPEN)
+  reviewDate  DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reporter    User       @relation("RiskReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  @@index([projectId, status, impact])
 }
