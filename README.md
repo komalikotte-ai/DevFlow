@@ -93,3 +93,63 @@ Any project member can follow or unfollow a task independently of assignment. Wa
 
 ## Project activity timeline
 The Activity tab records task creation, updates, deletion, and comments with actor, event type, timestamp, and relevant metadata. The API is project-role scoped and uses cursor pagination (up to 50 records per request): `GET /api/projects/:projectId/activity?limit=25&cursor=<event-id>`. Activity events are retained independently of the task record so task deletion does not erase its history.
+
+
+## Notification preferences
+Users can configure task updates, comments, assignments, code reviews, and GitHub activity independently from the Notifications page. Preferences are stored per user and applied at notification creation time. Read or update them through `GET /api/notifications/preferences` and `PATCH /api/notifications/preferences`.
+
+
+## Reusable task templates
+Project maintainers can create, edit, and delete reusable task templates. Templates preserve a task description, priority, point estimate, and normalized labels. Developers can instantiate a template into a new task; the server allocates its project task number transactionally and scopes templates to the selected project. API: `GET/POST /api/projects/:projectId/task-templates`, `PATCH/DELETE /api/task-templates/:id`, and `POST /api/projects/:projectId/tasks/from-template/:templateId`.
+
+
+## GitHub sync reliability
+Manual repository sync reads up to five pages of 100 commits and pull requests, rather than silently stopping at the first 30 records. Requests use a 12-second timeout and bounded retries for transient server/rate-limit responses. Configure `GITHUB_TOKEN` for private repositories and higher API quotas; repeated rate limiting returns a clear 429 response.
+
+
+## Saved task views
+Each user can save named Kanban views per project. Saved views are private to their creator, validated, and support board mode plus optional status, priority, assignee, label, and backlog criteria. API: `GET/POST /api/projects/:projectId/saved-views` and `DELETE /api/saved-views/:id`.
+
+
+## Project calendar
+The Calendar tab combines task due dates, project milestone targets, and sprint start/end dates into a single monthly schedule. The API supports optional `from`, `to`, and comma-separated `types` filters and enforces project membership.
+
+
+## Task time tracking
+Project members can log work sessions against tasks with a duration and description. Entries are visible to project members; authors can remove their own entries, while project maintainers can moderate entries. The task panel shows the total logged time.
+
+
+## Project goals and key results
+Maintainers can define measurable project objectives with a target, current value, unit, due date, and health status. Members can view progress and percentage completion; all writes are protected by project maintainer permissions.
+
+
+## Release planning
+Project maintainers can create versioned releases, add a short release summary and target date, and move releases through planned, in-progress, released, and cancelled states. Release versions are unique within a project.
+
+
+## Sprint retrospectives
+Each sprint has a shared retrospective with three structured sections: what went well, what to improve, and action items. Members can read the notes; project maintainers can create and update them. Notes are saved per sprint and removed when the sprint is deleted.
+
+
+## Task attachments
+Attach external design documents, specifications, and evidence links to tasks. Only HTTP/HTTPS URLs are accepted. Project members can view links; the uploader or a project maintainer can remove them. DevFlow stores link metadata rather than accepting arbitrary file uploads.
+
+
+## Team workload analytics
+The Workload tab summarizes open tasks, completed tasks, open story points, overdue work, and unassigned tasks by project member. It is a current-state view and deliberately does not claim to represent working hours or a fixed capacity target.
+
+
+## Project knowledge base
+The Docs tab provides lightweight project pages for onboarding notes, architecture decisions, setup instructions, and runbooks. Pages are project-scoped; developers can create and edit their own pages, while maintainers can moderate pages created by others.
+
+
+## Project risk register
+Track project risks with likelihood, impact, mitigation notes, review dates, and lifecycle state. Project members can read the register; developers can report risks, while reporters and maintainers can update or close them.
+
+
+## Project response-time policies
+Maintainers can configure response targets in hours for critical, high, medium, and low priority tasks. The SLA overview compares open task age against the matching target and flags breached items. This is an age-based operational indicator, not an external uptime or contractual SLA guarantee.
+
+
+## Project data exports
+The Exports tab downloads CSV snapshots for tasks, time entries, milestones, releases, and risks. The API enforces project membership, escapes CSV values (including commas, quotes, and line breaks), and streams a dataset-specific attachment.

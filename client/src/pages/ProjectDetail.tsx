@@ -9,9 +9,19 @@ import SprintsTab from '../components/SprintsTab';
 import GitHubTab from '../components/GitHubTab';
 import TeamTab from '../components/TeamTab';
 import ActivityTab from '../components/ActivityTab';
+import MilestonesTab from '../components/MilestonesTab';
+import CalendarTab from '../components/CalendarTab';
+import GoalsTab from '../components/GoalsTab';
+import ReleasesTab from '../components/ReleasesTab';
+import RetrospectivesTab from '../components/RetrospectivesTab';
+import WorkloadTab from '../components/WorkloadTab';
+import DocumentsTab from '../components/DocumentsTab';
+import RisksTab from '../components/RisksTab';
+import SlaTab from '../components/SlaTab';
+import ExportsTab from '../components/ExportsTab';
 import type { Project, Sprint, Task } from '../types';
 
-const TABS = ['Board', 'Sprints', 'Activity', 'GitHub', 'Team'] as const;
+const TABS = ['Board', 'Sprints', 'Milestones', 'Calendar', 'Goals', 'Releases', 'Retrospectives', 'Workload', 'Docs', 'Risks', 'SLA', 'Exports', 'Activity', 'GitHub', 'Team'] as const;
 type Tab = (typeof TABS)[number];
 
 export default function ProjectDetail() {
@@ -60,6 +70,16 @@ export default function ProjectDetail() {
       </div>
       {tab === 'Board' && <Board projectId={id} projectKey={project.key} tasks={tasks} members={project.members ?? []} sprints={sprints} canEdit={canEdit} onChange={load} onOpen={(tid) => setSearch({ task: tid })} />}
       {tab === 'Sprints' && <SprintsTab projectId={id} sprints={sprints} canManage={canManage} onChange={load} />}
+      {tab === 'Milestones' && <MilestonesTab projectId={id} canManage={canManage} />}
+      {tab === 'Calendar' && <CalendarTab projectId={id} />}
+      {tab === 'Goals' && <GoalsTab projectId={id} canManage={canManage} />}
+      {tab === 'Releases' && <ReleasesTab projectId={id} canManage={canManage} />}
+      {tab === 'Retrospectives' && <RetrospectivesTab sprints={sprints} canManage={canManage} />}
+      {tab === 'Workload' && <WorkloadTab projectId={id} />}
+      {tab === 'Docs' && <DocumentsTab projectId={id} canEdit={canEdit} canManage={canManage} />}
+      {tab === 'Risks' && <RisksTab projectId={id} canManage={canManage} />}
+      {tab === 'SLA' && <SlaTab projectId={id} canManage={canManage} />}
+      {tab === 'Exports' && <ExportsTab projectId={id} />}
       {tab === 'Activity' && <ActivityTab projectId={id} />}
       {tab === 'GitHub' && <GitHubTab project={project} canSync={canEdit} canManage={canManage} onChange={load} />}
       {tab === 'Team' && <TeamTab projectId={id} members={project.members ?? []} canManage={canManage} onChange={load} />}

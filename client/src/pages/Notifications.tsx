@@ -9,12 +9,14 @@ import type { Notification } from '../types';
 export default function Notifications() {
   const [items, setItems] = useState<Notification[]>([]);
   const [error, setError] = useState('');
+  const [preferences, setPreferences] = useState({ taskUpdates: true, comments: true, assignments: true, codeReviews: true, githubActivity: true });
+  const [savingPreferences, setSavingPreferences] = useState(false);
   const socket = useSocket();
   const navigate = useNavigate();
   const changed = () => window.dispatchEvent(new Event('notifications:changed'));
 
   const load = () => api.get('/notifications').then((r) => setItems(r.data.notifications)).catch((e) => setError(errorMessage(e)));
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); api.get('/notifications/preferences').then((r) => setPreferences(r.data.preferences)).catch((e) => setError(errorMessage(e))); }, []);
   useEffect(() => {
     if (!socket) return;
     socket.on('notification:new', load);
@@ -26,6 +28,12 @@ export default function Notifications() {
     if (n.link) navigate(n.link); else load();
   };
   const readAll = async () => { await api.post('/notifications/read-all'); changed(); load(); };
+  const updatePreference = async (key: keyof typeof preferences, value: boolean) => {
+    const previous = preferences; const next = { ...preferences, [key]: value }; setPreferences(next); setSavingPreferences(true);
+    try { await api.patch('/notifications/preferences', { [key]: value }); }
+    catch (e) { setPreferences(previous); setError(errorMessage(e)); }
+    finally { setSavingPreferences(false); }
+  };
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -34,6 +42,15 @@ export default function Notifications() {
         <button className="btn-ghost" onClick={readAll}><CheckCheck size={16} /> Mark all read</button>
       </div>
       <ErrorBox message={error} />
+      <section className="card space-y-3">
+        <div className="flex items-center justify-between"><h2 className="font-semibold">Notification preferences</h2><span className="text-xs text-slate-500">{savingPreferences ? 'Saving…' : 'Saved automatically'}</span></div>
+        {([
+          ['taskUpdates', 'Task updates'], ['comments', 'New comments'], ['assignments', 'Task assignments'],
+          ['codeReviews', 'Code review activity'], ['githubActivity', 'GitHub activity'],
+        ] as const).map(([key, label]) => <label key={key} className="flex items-center justify-between gap-3 text-sm">
+          <span>{label}</span><input type="checkbox" checked={preferences[key]} disabled={savingPreferences} onChange={(e) => updatePreference(key, e.target.checked)} />
+        </label>)}
+      </section>
       {items.length === 0 ? <Empty>You're all caught up.</Empty> : (
         <ul className="card divide-y divide-slate-100 p-0">
           {items.map((n) => (

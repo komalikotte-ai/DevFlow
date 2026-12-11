@@ -30,6 +30,10 @@ const createSchema = z.object({
 const updateSchema = createSchema.partial();
 const commentSchema = z.object({ body: z.string().trim().min(1).max(2000) });
 const dependencySchema = z.object({ dependsOnTaskId: z.string().min(1).max(64) });
+const bulkUpdateSchema = z.object({
+  taskIds: z.array(z.string().min(1).max(64)).min(1).max(50),
+  status: status.optional(), priority: priority.optional(), assigneeId: z.string().nullable().optional(), sprintId: z.string().nullable().optional(),
+}).refine((value) => ['status', 'priority', 'assigneeId', 'sprintId'].some((key) => key in value), 'At least one field to update is required');
 export const taskListQuerySchema = z.object({
   status: status.optional(),
   sprintId: z.string().optional(),
@@ -94,6 +98,7 @@ tasksRouter.post('/projects/:projectId/tasks', requireAuth, validate(createSchem
     await notify(task.assigneeId, 'TASK_ASSIGNED', `You were assigned "${task.title}"`, `/projects/${projectId}?task=${task.id}`);
   }
   await recordActivity({ projectId, actorId: req.user!.id, entityType: 'TASK', entityId: task.id, action: 'created', summary: `created task ${task.title}`, metadata: { taskNumber: task.number } });
+  await prisma.taskStatusChange.create({ data: { taskId: task.id, status: task.status } });
   emitToProject(projectId, 'task:changed', { taskId: task.id, action: 'created' });
   res.status(201).json({ task });
 }));
@@ -170,6 +175,33 @@ tasksRouter.delete('/tasks/:id/dependencies/:dependencyId', requireAuth, asyncHa
   res.status(204).end();
 }));
 
+
+tasksRouter.patch('/projects/:projectId/tasks/bulk', requireAuth, validate(bulkUpdateSchema), asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id, 'DEVELOPER');
+  const { taskIds, ...changes } = req.body as z.infer<typeof bulkUpdateSchema>;
+  const uniqueIds = [...new Set(taskIds)];
+  if (uniqueIds.length !== taskIds.length) throw new HttpError(400, 'Duplicate task IDs are not allowed');
+  await validateRefs(projectId, changes.assigneeId, changes.sprintId);
+  const existing = await prisma.task.findMany({ where: { id: { in: uniqueIds }, projectId } });
+  if (existing.length !== uniqueIds.length) throw new HttpError(404, 'One or more tasks were not found in this project');
+  const updated = await prisma.$transaction(async (tx) => {
+    const results = [];
+    for (const task of existing) {
+      const data: any = { ...changes };
+      if (changes.status && changes.status !== task.status) data.completedAt = changes.status === 'DONE' ? new Date() : null;
+      const next = await tx.task.update({ where: { id: task.id }, data, include: taskInclude });
+      if (changes.status && changes.status !== task.status) {
+        await tx.taskStatusChange.create({ data: { taskId: task.id, status: changes.status } });
+      }
+      results.push(next);
+    }
+    return results;
+  });
+  emitToProject(projectId, 'task:changed', { action: 'bulk-updated', taskIds: uniqueIds });
+  res.json({ updated: updated.length, tasks: updated });
+}));
+
 tasksRouter.patch('/tasks/:id', requireAuth, validate(updateSchema), asyncHandler(async (req, res) => {
   const existing = await loadTask(req.params.id, req.user!.id, 'DEVELOPER');
   await validateRefs(existing.projectId, req.body.assigneeId, req.body.sprintId);
@@ -178,6 +210,9 @@ tasksRouter.patch('/tasks/:id', requireAuth, validate(updateSchema), asyncHandle
     data.completedAt = req.body.status === 'DONE' ? new Date() : null;
   }
   const task = await prisma.task.update({ where: { id: existing.id }, data, include: taskInclude });
+  if (req.body.status && req.body.status !== existing.status) {
+    await prisma.taskStatusChange.create({ data: { taskId: task.id, status: task.status } });
+  }
   if (req.body.assigneeId && req.body.assigneeId !== existing.assigneeId && req.body.assigneeId !== req.user!.id) {
     await notify(req.body.assigneeId, 'TASK_ASSIGNED', `You were assigned "${task.title}"`, `/projects/${task.projectId}?task=${task.id}`);
   }
