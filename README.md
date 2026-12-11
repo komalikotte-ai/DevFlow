@@ -165,3 +165,7 @@ Maintainers can publish project-wide announcements, pin important updates, and s
 
 ## Architecture decision records
 The Decisions tab stores numbered ADRs with context, decision, consequences, author, and lifecycle status. Authors can maintain their own records; project maintainers can moderate records across the project.
+
+
+## Task approval requests
+Developers can request sign-off from a project owner or maintainer. Reviewers can approve or reject a pending request, with requester notifications and a visible decision history in task details. Approval requests are an explicit sign-off record; they do not silently change task status.
