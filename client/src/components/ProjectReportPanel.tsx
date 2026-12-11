@@ -52,7 +52,7 @@ export default function ProjectReportPanel({ title, endpoint, params, descriptio
         <div className="space-y-2">
           {rows.map((row, index) => <div key={isRecord(row) && typeof row.id === 'string' ? row.id : index} className="rounded-lg border border-slate-100 bg-slate-50/60 p-3">
             {isRecord(row) ? <div className="grid gap-x-5 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">{Object.entries(row).filter(([k, v]) => !['id', 'userId'].includes(k) && (typeof v !== 'object' || v === null)).map(([field, value]) => <div key={field} className="min-w-0"><p className="text-[11px] uppercase tracking-wide text-slate-400">{label(field)}</p><p className="break-words text-sm font-medium text-slate-700">{display(value)}</p></div>)}
-              {Object.entries(row).filter(([, v]) => isRecord(v)).map(([field, value]) => <div key={field} className="sm:col-span-2"><p className="text-[11px] uppercase tracking-wide text-slate-400">{label(field)}</p><p className="text-sm text-slate-700">{Object.entries(value as Record<string, unknown>).map(([k,v]) => `${label(k)}: ${display(v)}`).join(' · ')}</p></div>}</div> : <p className="text-sm">{display(row)}</p>}
+              {Object.entries(row).filter(([, v]) => isRecord(v)).map(([field, value]) => <div key={field} className="sm:col-span-2"><p className="text-[11px] uppercase tracking-wide text-slate-400">{label(field)}</p><p className="text-sm text-slate-700">{Object.entries(value as Record<string, unknown>).map(([k,v]) => `${label(k)}: ${display(v)}`).join(' · ')}</p></div>)}</div> : <p className="text-sm">{display(row)}</p>}
           </div>)}
         </div>
       </section>)}
