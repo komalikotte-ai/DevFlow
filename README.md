@@ -117,3 +117,7 @@ The Calendar tab combines task due dates, project milestone targets, and sprint 
 
 ## Task time tracking
 Project members can log work sessions against tasks with a duration and description. Entries are visible to project members; authors can remove their own entries, while project maintainers can moderate entries. The task panel shows the total logged time.
+
+
+## Project goals and key results
+Maintainers can define measurable project objectives with a target, current value, unit, due date, and health status. Members can view progress and percentage completion; all writes are protected by project maintainer permissions.
