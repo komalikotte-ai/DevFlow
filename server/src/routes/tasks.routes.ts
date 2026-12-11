@@ -322,3 +322,37 @@ tasksRouter.get('/projects/:projectId/tasks/aging', requireAuth, validate(agingQ
     tasks: items,
   });
 }));
+
+/** Surface overdue and near-term work without requiring clients to scan every task. */
+const dueRiskQuery = z.object({
+  windowDays: z.coerce.number().int().min(1).max(90).default(14),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+tasksRouter.get('/projects/:projectId/tasks/due-risk', requireAuth, validate(dueRiskQuery, 'query'), asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const query = dueRiskQuery.parse(req.query);
+  const now = new Date();
+  const horizon = new Date(now.getTime() + query.windowDays * 864e5);
+  const tasks = await prisma.task.findMany({
+    where: { projectId, status: { not: 'DONE' }, OR: [
+      { dueDate: { lt: now } }, { dueDate: { gte: now, lte: horizon } }, { dueDate: null },
+    ] },
+    select: { id: true, number: true, title: true, status: true, priority: true, dueDate: true,
+      assignee: { select: { id: true, name: true } } },
+    orderBy: [{ dueDate: 'asc' }, { priority: 'desc' }],
+    take: query.limit,
+  });
+  const overdue = tasks.filter((task) => task.dueDate !== null && task.dueDate < now);
+  const dueSoon = tasks.filter((task) => task.dueDate !== null && task.dueDate >= now);
+  const undated = tasks.filter((task) => task.dueDate === null);
+  res.json({
+    windowDays: query.windowDays,
+    returned: tasks.length,
+    hasMore: tasks.length === query.limit,
+    summary: { overdue: overdue.length, dueSoon: dueSoon.length, undated: undated.length,
+      unassigned: tasks.filter((task) => !task.assignee).length,
+      critical: tasks.filter((task) => task.priority === 'CRITICAL').length },
+    overdue, dueSoon, undated,
+  });
+}));
