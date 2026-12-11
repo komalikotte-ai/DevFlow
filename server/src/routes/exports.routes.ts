@@ -15,9 +15,10 @@ exportsRouter.get('/projects/:projectId/exports.csv', requireAuth, validate(quer
   await assertProjectRole(projectId, req.user!.id);
   const { dataset } = querySchema.parse(req.query);
   let csv = '';
+  const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { key: true } });
   if (dataset === 'tasks') {
     const rows = await prisma.task.findMany({ where: { projectId }, include: { assignee: { select: { name: true } }, reporter: { select: { name: true } }, sprint: { select: { name: true } } }, orderBy: { number: 'asc' } });
-    csv = toCsv(['key','title','status','priority','labels','points','assignee','reporter','sprint','dueDate','createdAt','updatedAt'], rows.map(t => [`${projectId}-${t.number}`,t.title,t.status,t.priority,t.labels.join('|'),t.points,t.assignee?.name,t.reporter.name,t.sprint?.name,t.dueDate,t.createdAt,t.updatedAt]));
+    csv = toCsv(['key','title','status','priority','labels','points','assignee','reporter','sprint','dueDate','createdAt','updatedAt'], rows.map(t => [`${project.key}-${t.number}`,t.title,t.status,t.priority,t.labels.join('|'),t.points,t.assignee?.name,t.reporter.name,t.sprint?.name,t.dueDate,t.createdAt,t.updatedAt]));
   } else if (dataset === 'time-entries') {
     const rows = await prisma.timeEntry.findMany({ where: { task: { projectId } }, include: { task: { select: { number: true, title: true } }, user: { select: { name: true } } }, orderBy: { startedAt: 'asc' } });
     csv = toCsv(['taskNumber','taskTitle','user','durationMinutes','description','startedAt'], rows.map(t => [t.task.number,t.task.title,t.user.name,t.durationMinutes,t.description,t.startedAt]));
