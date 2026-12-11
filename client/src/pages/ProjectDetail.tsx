@@ -26,7 +26,7 @@ import LabelsTab from '../components/LabelsTab';
 import ProjectReportPanel from '../components/ProjectReportPanel';
 import type { Project, Sprint, Task } from '../types';
 
-const TABS = ['Board', 'Sprints', 'Milestones', 'Calendar', 'Goals', 'Releases', 'Retrospectives', 'Workload', 'Docs', 'Risks', 'SLA', 'Exports', 'Announcements', 'Decisions', 'Availability', 'Labels', 'Activity', 'GitHub', 'Team'const TABS = ['Board', 'Sprints', 'Milestones', 'Calendar', 'Goals', 'Releases', 'Retrospectives', 'Workload', 'Docs', 'Risks', 'SLA', 'Exports', 'Announcements', 'Decisions', 'Availability', 'Labels', 'Activity', 'GitHub', 'Team', 'Health'const TABS = ['Board', 'Sprints', 'Milestones', 'Calendar', 'Goals', 'Releases', 'Retrospectives', 'Workload', 'Docs', 'Risks', 'SLA', 'Exports', 'Announcements', 'Decisions', 'Availability', 'Labels', 'Activity', 'GitHub', 'Team'const TABS = ['Board', 'Sprints', 'Milestones', 'Calendar', 'Goals', 'Releases', 'Retrospectives', 'Workload', 'Docs', 'Risks', 'SLA', 'Exports', 'Announcements', 'Decisions', 'Availability', 'Labels', 'Activity', 'GitHub', 'Team', 'Health', 'Sprint Insights'] as const;
+const TABS = ['Board', 'Sprints', 'Milestones', 'Calendar', 'Goals', 'Releases', 'Retrospectives', 'Workload', 'Docs', 'Risks', 'SLA', 'Exports', 'Announcements', 'Decisions', 'Availability', 'Labels', 'Activity', 'GitHub', 'Team', 'Health', 'Sprint Insights'] as const;
 type Tab = (typeof TABS)[number];
 
 export default function ProjectDetail() {
