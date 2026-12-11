@@ -26,7 +26,7 @@ import LabelsTab from '../components/LabelsTab';
 import ProjectReportPanel from '../components/ProjectReportPanel';
 import type { Project, Sprint, Task } from '../types';
 
-const TABS = ['Board', 'Sprints', 'Milestones', 'Calendar', 'Goals', 'Releases', 'Retrospectives', 'Workload', 'Docs', 'Risks', 'SLA', 'Exports', 'Announcements', 'Decisions', 'Availability', 'Labels', 'Activity', 'GitHub', 'Team', 'Health', 'Sprint Insights', 'Goal Insights', 'Time Report', 'Risk Matrix', 'Availability Summary', 'Delivery Report', 'Task Aging', 'Contributors'] as const;
+const TABS = ['Board', 'Sprints', 'Milestones', 'Calendar', 'Goals', 'Releases', 'Retrospectives', 'Workload', 'Docs', 'Risks', 'SLA', 'Exports', 'Announcements', 'Decisions', 'Availability', 'Labels', 'Activity', 'GitHub', 'Team', 'Health', 'Sprint Insights', 'Goal Insights', 'Time Report', 'Risk Matrix', 'Availability Summary', 'Delivery Report', 'Task Aging', 'Contributors', 'Approval Report'] as const;
 type Tab = (typeof TABS)[number];
 
 export default function ProjectDetail() {
@@ -100,6 +100,7 @@ export default function ProjectDetail() {
       {tab === 'Delivery Report' && <ProjectReportPanel title="Milestone delivery" endpoint={`/projects/${id}/milestones/report`} description="Separate completed, overdue, upcoming and undated milestones to make delivery slippage visible." />}
       {tab === 'Task Aging' && <ProjectReportPanel title="Task aging" endpoint={`/projects/${id}/tasks/aging`} description="Find long-running tasks, overdue work, unassigned items and aging bands." />}
       {tab === 'Contributors' && <ProjectReportPanel title="Contributor activity" endpoint={`/projects/${id}/activity/contributors`} description="Understand recent project participation and the actions contributing to project activity." />}
+      {tab === 'Approval Report' && <ProjectReportPanel title="Approval operations" endpoint={`/projects/${id}/approvals/report`} description="Monitor pending approvals, reviewer workload and approval turnaround time." />}
       {tab === 'Team' && <TeamTab projectId={id} members={project.members ?? []} canManage={canManage} onChange={load} />}
       {openTask && <TaskModal taskId={openTask} members={project.members ?? []} sprints={sprints} canEdit={canEdit} canDelete={canManage} onClose={() => setSearch({})} onChange={load} />}
     </div>
