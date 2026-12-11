@@ -9,7 +9,7 @@ import {assertProjectRole} from '../services/access';
 const cloneSchema=z.object({name:z.string().trim().min(2).max(80),key:z.string().trim().toUpperCase().regex(/^[A-Z]{2,6}$/,'Key must be 2-6 letters')});
 export const cloneProjectRouter=Router();
 cloneProjectRouter.post('/projects/:id/clone',requireAuth,validate(cloneSchema),asyncHandler(async(req,res)=>{
- const member=await assertProjectRole(req.params.id,req.user!.id,'MAINTAINER');
+ await assertProjectRole(req.params.id,req.user!.id,'MAINTAINER');
  const source=await prisma.project.findUnique({where:{id:req.params.id},include:{sprints:true,tasks:true,taskTemplates:true,milestones:true,goals:true,releases:true,labels:true}});
  if(!source) throw new HttpError(404,'Project not found');
  if(await prisma.project.findUnique({where:{key:req.body.key}})) throw new HttpError(409,'A project with this key already exists');
