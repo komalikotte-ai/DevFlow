@@ -161,3 +161,7 @@ Each task supports an ordered checklist with completion state. Project members c
 
 ## Project announcements
 Maintainers can publish project-wide announcements, pin important updates, and set optional expiry dates. Active announcements are visible to project members and are automatically hidden after expiry.
+
+
+## Architecture decision records
+The Decisions tab stores numbered ADRs with context, decision, consequences, author, and lifecycle status. Authors can maintain their own records; project maintainers can moderate records across the project.
