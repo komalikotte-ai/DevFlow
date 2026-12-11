@@ -133,3 +133,7 @@ Each sprint has a shared retrospective with three structured sections: what went
 
 ## Task attachments
 Attach external design documents, specifications, and evidence links to tasks. Only HTTP/HTTPS URLs are accepted. Project members can view links; the uploader or a project maintainer can remove them. DevFlow stores link metadata rather than accepting arbitrary file uploads.
+
+
+## Team workload analytics
+The Workload tab summarizes open tasks, completed tasks, open story points, overdue work, and unassigned tasks by project member. It is a current-state view and deliberately does not claim to represent working hours or a fixed capacity target.
