@@ -29,6 +29,11 @@ enum Priority {
   HIGH
   CRITICAL
 }
+enum MilestoneStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+}
 enum SprintStatus {
   PLANNED
   ACTIVE
@@ -76,6 +81,7 @@ model Project {
   commits       GitCommit[]
   pullRequests  PullRequest[]
   taskTemplates TaskTemplate[]
+  milestones    ProjectMilestone[]
   activityEvents ActivityEvent[]
 }
 
@@ -283,4 +289,19 @@ model TaskTemplate {
   createdBy   User     @relation("TaskTemplateCreator", fields: [createdById], references: [id], onDelete: Cascade)
   @@unique([projectId, name])
   @@index([projectId, updatedAt])
+}
+
+
+model ProjectMilestone {
+  id          String          @id @default(cuid())
+  projectId   String
+  name        String
+  description String          @default("")
+  targetDate  DateTime?
+  status      MilestoneStatus @default(PLANNED)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  @@unique([projectId, name])
+  @@index([projectId, status, targetDate])
 }

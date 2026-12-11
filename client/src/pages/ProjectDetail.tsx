@@ -9,9 +9,10 @@ import SprintsTab from '../components/SprintsTab';
 import GitHubTab from '../components/GitHubTab';
 import TeamTab from '../components/TeamTab';
 import ActivityTab from '../components/ActivityTab';
+import MilestonesTab from '../components/MilestonesTab';
 import type { Project, Sprint, Task } from '../types';
 
-const TABS = ['Board', 'Sprints', 'Activity', 'GitHub', 'Team'] as const;
+const TABS = ['Board', 'Sprints', 'Milestones', 'Activity', 'GitHub', 'Team'] as const;
 type Tab = (typeof TABS)[number];
 
 export default function ProjectDetail() {
@@ -60,6 +61,7 @@ export default function ProjectDetail() {
       </div>
       {tab === 'Board' && <Board projectId={id} projectKey={project.key} tasks={tasks} members={project.members ?? []} sprints={sprints} canEdit={canEdit} onChange={load} onOpen={(tid) => setSearch({ task: tid })} />}
       {tab === 'Sprints' && <SprintsTab projectId={id} sprints={sprints} canManage={canManage} onChange={load} />}
+      {tab === 'Milestones' && <MilestonesTab projectId={id} canManage={canManage} />}
       {tab === 'Activity' && <ActivityTab projectId={id} />}
       {tab === 'GitHub' && <GitHubTab project={project} canSync={canEdit} canManage={canManage} onChange={load} />}
       {tab === 'Team' && <TeamTab projectId={id} members={project.members ?? []} canManage={canManage} onChange={load} />}
