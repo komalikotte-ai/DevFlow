@@ -66,6 +66,7 @@ model User {
   savedTaskViews SavedTaskView[]
   timeEntries TimeEntry[]
   createdGoals ProjectGoal[] @relation("GoalCreator")
+  authoredRetrospectives SprintRetrospective[] @relation("RetrospectiveAuthor")
 }
 
 model Project {
@@ -115,6 +116,7 @@ model Sprint {
   createdAt DateTime     @default(now())
   project   Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   tasks     Task[]
+  retrospective SprintRetrospective?
   @@index([projectId])
 }
 
@@ -391,4 +393,18 @@ model ProjectRelease {
   project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
   @@unique([projectId, version])
   @@index([projectId, status, targetDate])
+}
+
+
+model SprintRetrospective {
+  id          String   @id @default(cuid())
+  sprintId    String   @unique
+  authorId    String
+  wentWell    String   @default("")
+  toImprove   String   @default("")
+  actionItems String   @default("")
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+  sprint      Sprint   @relation(fields: [sprintId], references: [id], onDelete: Cascade)
+  author      User     @relation("RetrospectiveAuthor", fields: [authorId], references: [id], onDelete: Cascade)
 }

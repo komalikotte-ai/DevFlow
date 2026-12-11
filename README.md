@@ -125,3 +125,7 @@ Maintainers can define measurable project objectives with a target, current valu
 
 ## Release planning
 Project maintainers can create versioned releases, add a short release summary and target date, and move releases through planned, in-progress, released, and cancelled states. Release versions are unique within a project.
+
+
+## Sprint retrospectives
+Each sprint has a shared retrospective with three structured sections: what went well, what to improve, and action items. Members can read the notes; project maintainers can create and update them. Notes are saved per sprint and removed when the sprint is deleted.
