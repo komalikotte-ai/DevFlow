@@ -121,3 +121,7 @@ Project members can log work sessions against tasks with a duration and descript
 
 ## Project goals and key results
 Maintainers can define measurable project objectives with a target, current value, unit, due date, and health status. Members can view progress and percentage completion; all writes are protected by project maintainer permissions.
+
+
+## Release planning
+Project maintainers can create versioned releases, add a short release summary and target date, and move releases through planned, in-progress, released, and cancelled states. Release versions are unique within a project.
