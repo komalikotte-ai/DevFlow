@@ -55,6 +55,7 @@ model User {
   reviews             CodeReview[]
   createdDependencies TaskDependency[] @relation("DependencyCreator")
   taskWatches        TaskWatcher[]
+  activityEvents     ActivityEvent[] @relation("ActivityActor")
 }
 
 model Project {
@@ -72,6 +73,7 @@ model Project {
   sprints       Sprint[]
   commits       GitCommit[]
   pullRequests  PullRequest[]
+  activityEvents ActivityEvent[]
 }
 
 model ProjectMember {
@@ -218,4 +220,21 @@ model CodeReview {
   pullRequest   PullRequest  @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
   reviewer      User         @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
   @@index([pullRequestId])
+}
+
+
+model ActivityEvent {
+  id         String   @id @default(cuid())
+  projectId  String
+  actorId    String?
+  entityType String
+  entityId   String
+  action     String
+  summary    String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  actor      User?    @relation("ActivityActor", fields: [actorId], references: [id], onDelete: SetNull)
+  @@index([projectId, createdAt])
+  @@index([entityType, entityId])
 }
