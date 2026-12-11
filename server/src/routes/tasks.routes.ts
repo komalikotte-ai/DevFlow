@@ -10,6 +10,7 @@ import { notify, notifyTaskWatchers } from '../services/notifications';
 import { emitToProject } from '../lib/socket';
 import { cacheDel } from '../lib/redis';
 import { wouldCreateDependencyCycle } from '../services/taskDependencies';
+import { recordActivity } from '../services/activity';
 
 const status = z.enum(['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE']);
 const priority = z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
@@ -92,6 +93,7 @@ tasksRouter.post('/projects/:projectId/tasks', requireAuth, validate(createSchem
   if (task.assigneeId && task.assigneeId !== req.user!.id) {
     await notify(task.assigneeId, 'TASK_ASSIGNED', `You were assigned "${task.title}"`, `/projects/${projectId}?task=${task.id}`);
   }
+  await recordActivity({ projectId, actorId: req.user!.id, entityType: 'TASK', entityId: task.id, action: 'created', summary: `created task ${task.title}`, metadata: { taskNumber: task.number } });
   emitToProject(projectId, 'task:changed', { taskId: task.id, action: 'created' });
   res.status(201).json({ task });
 }));
@@ -180,6 +182,7 @@ tasksRouter.patch('/tasks/:id', requireAuth, validate(updateSchema), asyncHandle
     await notify(req.body.assigneeId, 'TASK_ASSIGNED', `You were assigned "${task.title}"`, `/projects/${task.projectId}?task=${task.id}`);
   }
   await cacheDel(...[existing.assigneeId, task.assigneeId, req.user!.id].filter(Boolean).map((id) => `dashboard:${id}`));
+  await recordActivity({ projectId: task.projectId, actorId: req.user!.id, entityType: 'TASK', entityId: task.id, action: 'updated', summary: `updated task ${task.title}`, metadata: { status: task.status, priority: task.priority } });
   await notifyTaskWatchers(task.id, req.user!.id, 'TASK_UPDATED', `Task \"${task.title}\" was updated`, `/projects/${task.projectId}?task=${task.id}`, [task.assigneeId, task.reporterId].filter((id): id is string => !!id));
   emitToProject(task.projectId, 'task:changed', { taskId: task.id, action: 'updated' });
   res.json({ task });
@@ -187,6 +190,7 @@ tasksRouter.patch('/tasks/:id', requireAuth, validate(updateSchema), asyncHandle
 
 tasksRouter.delete('/tasks/:id', requireAuth, asyncHandler(async (req, res) => {
   const task = await loadTask(req.params.id, req.user!.id, 'MAINTAINER');
+  await recordActivity({ projectId: task.projectId, actorId: req.user!.id, entityType: 'TASK', entityId: task.id, action: 'deleted', summary: `deleted task ${task.title}` });
   await prisma.task.delete({ where: { id: task.id } });
   emitToProject(task.projectId, 'task:changed', { taskId: task.id, action: 'deleted' });
   res.status(204).end();
@@ -198,6 +202,7 @@ tasksRouter.post('/tasks/:id/comments', requireAuth, validate(commentSchema), as
     data: { taskId: task.id, authorId: req.user!.id, body: req.body.body },
     include: { author: { select: { id: true, name: true } } },
   });
+  await recordActivity({ projectId: task.projectId, actorId: req.user!.id, entityType: 'TASK', entityId: task.id, action: 'commented', summary: `commented on task ${task.title}`, metadata: { commentId: comment.id } });
   const recipients = new Set([task.assigneeId, task.reporterId].filter((id): id is string => !!id && id !== req.user!.id));
   for (const uid of recipients) {
     await notify(uid, 'COMMENT', `${comment.author.name} commented on "${task.title}"`, `/projects/${task.projectId}?task=${task.id}`);
