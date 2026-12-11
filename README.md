@@ -185,3 +185,7 @@ Maintainers can define a project label catalog with color and description. The c
 
 ## Project cloning
 Maintainers can clone a project's reusable structure into a new project with a fresh key. The clone includes sprints, tasks (reset to TODO and unassigned), task templates, goals, milestones, releases, and shared labels. Membership, GitHub credentials/webhook secrets, task history, and activity are intentionally not copied.
+
+
+## Project archive and restore
+Maintainers can archive inactive projects without deleting their data. Archived projects are hidden from the default project list and can be shown with the Show archived filter. Restoring a project makes it visible in the active list again. Archiving is an organizational state and does not delete or lock project data.
