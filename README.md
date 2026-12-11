@@ -173,3 +173,7 @@ Developers can request sign-off from a project owner or maintainer. Reviewers ca
 
 ## Sprint scope history
 Sprint scope changes are recorded when tasks enter or leave a sprint, including task deletion. Each record keeps a task number/title snapshot and actor so historical scope remains understandable after a task is removed. The Sprints tab exposes the most recent 100 changes per sprint.
+
+
+## Team availability
+Project members can record their own time off, limited availability, and focus periods. Overlapping periods for the same member are rejected. Maintainers can remove any entry; members can remove their own entries. The planner is project-scoped and visible to all project members.
