@@ -38,3 +38,27 @@ attachmentsRouter.delete('/attachments/:id', requireAuth, asyncHandler(async (re
   emitToProject(attachment.task.projectId, 'task:changed', { taskId: attachment.taskId, action: 'attachment-removed' });
   res.status(204).end();
 }));
+
+/** Inventory project attachments with task and uploader context. */
+attachmentsRouter.get('/projects/:projectId/attachments', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const rawLimit = Number.parseInt(String(req.query.limit ?? '100'), 10);
+  const limit = Number.isFinite(rawLimit) ? Math.min(200, Math.max(1, rawLimit)) : 100;
+  const attachments = await prisma.taskAttachment.findMany({
+    where: { task: { projectId } },
+    include: { task: { select: { id: true, number: true, title: true } },
+      uploadedBy: { select: { id: true, name: true } } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  });
+  const byUploader = new Map<string, { uploader: { id: string; name: string }; count: number }>();
+  for (const attachment of attachments) {
+    const item = byUploader.get(attachment.uploadedById) ?? { uploader: attachment.uploadedBy, count: 0 };
+    item.count += 1; byUploader.set(attachment.uploadedById, item);
+  }
+  res.json({ returned: attachments.length, hasMore: attachments.length === limit,
+    summary: { totalReturned: attachments.length, distinctTasks: new Set(attachments.map((item) => item.taskId)).size,
+      uploaders: byUploader.size },
+    uploaders: [...byUploader.values()], attachments });
+}));
