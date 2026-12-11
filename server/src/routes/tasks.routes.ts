@@ -68,7 +68,7 @@ export const tasksRouter = Router();
 
 tasksRouter.get('/projects/:projectId/tasks', requireAuth, validate(taskListQuerySchema, 'query'), asyncHandler(async (req, res) => {
   await assertProjectRole(req.params.projectId, req.user!.id);
-  const q = req.query as z.infer<typeof taskListQuerySchema>;
+  const q = taskListQuerySchema.parse(req.query);
   const tasks = await prisma.task.findMany({
     where: {
       projectId: req.params.projectId,
