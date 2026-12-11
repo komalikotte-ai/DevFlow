@@ -34,3 +34,18 @@ retrospectivesRouter.put('/sprints/:sprintId/retrospective', requireAuth, valida
   });
   res.json({ retrospective });
 }));
+
+/** List retrospectives for a project's completed sprints. */
+retrospectivesRouter.get('/projects/:projectId/retrospectives', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const retrospectives = await prisma.sprintRetrospective.findMany({
+    where: { sprint: { projectId } },
+    include: { author: { select: { id: true, name: true } },
+      sprint: { select: { id: true, name: true, status: true, startDate: true, endDate: true } } },
+    orderBy: [{ sprint: { endDate: 'desc' } }, { updatedAt: 'desc' }],
+  });
+  res.json({ total: retrospectives.length,
+    withActionItems: retrospectives.filter((item) => item.actionItems.trim().length > 0).length,
+    retrospectives });
+}));
