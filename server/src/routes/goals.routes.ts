@@ -50,3 +50,33 @@ goalsRouter.delete('/goals/:id', requireAuth, asyncHandler(async (req, res) => {
   emitToProject(goal.projectId, 'task:changed', { action: 'goal-deleted' });
   res.status(204).end();
 }));
+
+/** Return normalized progress and due-date health for every project goal. */
+goalsRouter.get('/projects/:projectId/goals/progress', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const goals = await prisma.projectGoal.findMany({
+    where: { projectId },
+    select: { id: true, title: true, targetValue: true, currentValue: true, unit: true, status: true, dueDate: true, updatedAt: true },
+    orderBy: [{ dueDate: 'asc' }, { title: 'asc' }],
+  });
+  const now = new Date();
+  const items = goals.map((goal) => {
+    const measurable = goal.targetValue !== null && goal.targetValue > 0 && goal.currentValue !== null;
+    const percent = measurable ? Math.max(0, Math.min(100, Math.round(goal.currentValue! / goal.targetValue! * 100))) : null;
+    const overdue = !!goal.dueDate && goal.dueDate < now && goal.status !== 'COMPLETED';
+    const staleDays = Math.floor((now.getTime() - goal.updatedAt.getTime()) / 864e5);
+    return { ...goal, progressPercent: percent, overdue, staleDays, needsAttention: overdue || goal.status === 'AT_RISK' || staleDays >= 14 };
+  });
+  res.json({
+    goals: items,
+    summary: {
+      total: items.length,
+      completed: items.filter((goal) => goal.status === 'COMPLETED').length,
+      overdue: items.filter((goal) => goal.overdue).length,
+      atRisk: items.filter((goal) => goal.status === 'AT_RISK').length,
+      needsAttention: items.filter((goal) => goal.needsAttention).length,
+      measurable: items.filter((goal) => goal.progressPercent !== null).length,
+    },
+  });
+}));
