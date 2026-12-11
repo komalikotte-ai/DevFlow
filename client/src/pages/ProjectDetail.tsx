@@ -23,9 +23,10 @@ import AnnouncementsTab from '../components/AnnouncementsTab';
 import DecisionsTab from '../components/DecisionsTab';
 import AvailabilityTab from '../components/AvailabilityTab';
 import LabelsTab from '../components/LabelsTab';
+import ProjectReportPanel from '../components/ProjectReportPanel';
 import type { Project, Sprint, Task } from '../types';
 
-const TABS = ['Board', 'Sprints', 'Milestones', 'Calendar', 'Goals', 'Releases', 'Retrospectives', 'Workload', 'Docs', 'Risks', 'SLA', 'Exports', 'Announcements', 'Decisions', 'Availability', 'Labels', 'Activity', 'GitHub', 'Team'] as const;
+const TABS = ['Board', 'Sprints', 'Milestones', 'Calendar', 'Goals', 'Releases', 'Retrospectives', 'Workload', 'Docs', 'Risks', 'SLA', 'Exports', 'Announcements', 'Decisions', 'Availability', 'Labels', 'Activity', 'GitHub', 'Team'const TABS = ['Board', 'Sprints', 'Milestones', 'Calendar', 'Goals', 'Releases', 'Retrospectives', 'Workload', 'Docs', 'Risks', 'SLA', 'Exports', 'Announcements', 'Decisions', 'Availability', 'Labels', 'Activity', 'GitHub', 'Team', 'Health'] as const;
 type Tab = (typeof TABS)[number];
 
 export default function ProjectDetail() {
@@ -90,6 +91,7 @@ export default function ProjectDetail() {
       {tab === 'Labels' && <LabelsTab projectId={id} canManage={canManage} />}
       {tab === 'Activity' && <ActivityTab projectId={id} />}
       {tab === 'GitHub' && <GitHubTab project={project} canSync={canEdit} canManage={canManage} onChange={load} />}
+      {tab === 'Health' && <ProjectReportPanel title="Project health overview" endpoint={`/projects/${id}/health`} description="A transparent delivery health score with overdue work, risk, milestone and approval signals." />}
       {tab === 'Team' && <TeamTab projectId={id} members={project.members ?? []} canManage={canManage} onChange={load} />}
       {openTask && <TaskModal taskId={openTask} members={project.members ?? []} sprints={sprints} canEdit={canEdit} canDelete={canManage} onClose={() => setSearch({})} onChange={load} />}
     </div>
