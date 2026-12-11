@@ -72,6 +72,8 @@ model User {
   taskAttachments TaskAttachment[] @relation("AttachmentUploader")
   projectAnnouncements ProjectAnnouncement[] @relation("AnnouncementAuthor")
   authoredDecisions ArchitectureDecision[] @relation("DecisionAuthor")
+  requestedTaskApprovals TaskApproval[] @relation("ApprovalRequester")
+  reviewedTaskApprovals TaskApproval[] @relation("ApprovalReviewer")
 }
 
 model Project {
@@ -158,6 +160,7 @@ model Task {
   timeEntries  TimeEntry[]
   attachments  TaskAttachment[]
   checklistItems TaskChecklistItem[]
+  approvals TaskApproval[]
   statusHistory TaskStatusChange[]
   @@unique([projectId, number])
   @@index([projectId, status])
@@ -524,6 +527,12 @@ model ProjectAnnouncement {
 }
 
 
+enum TaskApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum DecisionStatus {
   PROPOSED
   ACCEPTED
@@ -547,4 +556,21 @@ model ArchitectureDecision {
   author        User           @relation("DecisionAuthor", fields: [authorId], references: [id], onDelete: Cascade)
   @@unique([projectId, number])
   @@index([projectId, status, createdAt])
+}
+
+
+model TaskApproval {
+  id          String             @id @default(cuid())
+  taskId      String
+  requesterId String
+  reviewerId  String
+  status      TaskApprovalStatus @default(PENDING)
+  note        String             @default("")
+  requestedAt DateTime           @default(now())
+  resolvedAt  DateTime?
+  task        Task               @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  requester   User               @relation("ApprovalRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  reviewer    User               @relation("ApprovalReviewer", fields: [reviewerId], references: [id], onDelete: Cascade)
+  @@index([taskId, status, requestedAt])
+  @@index([reviewerId, status])
 }
