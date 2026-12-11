@@ -44,3 +44,27 @@ checklistsRouter.delete('/checklist-items/:id', requireAuth, asyncHandler(async 
   emitToProject(item.task.projectId, 'task:changed', { taskId: item.taskId, action: 'checklist-item-deleted' });
   res.status(204).end();
 }));
+
+/** Report checklist completion across every task in a project. */
+checklistsRouter.get('/projects/:projectId/checklists/report', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const tasks = await prisma.task.findMany({
+    where: { projectId },
+    select: { id: true, number: true, title: true, status: true,
+      checklistItems: { select: { id: true, completed: true } } },
+    orderBy: { number: 'asc' },
+  });
+  const items = tasks.map((task) => {
+    const total = task.checklistItems.length;
+    const completed = task.checklistItems.filter((item) => item.completed).length;
+    return { id: task.id, number: task.number, title: task.title, status: task.status,
+      totalItems: total, completedItems: completed, remainingItems: total - completed,
+      completionPercent: total ? Math.round(completed / total * 100) : null };
+  }).filter((task) => task.totalItems > 0);
+  const totalItems = items.reduce((sum, task) => sum + task.totalItems, 0);
+  const completedItems = items.reduce((sum, task) => sum + task.completedItems, 0);
+  res.json({ summary: { tasksWithChecklists: items.length, totalItems, completedItems,
+    remainingItems: totalItems - completedItems, completionPercent: totalItems ? Math.round(completedItems / totalItems * 100) : 0 },
+    tasks: items });
+}));
