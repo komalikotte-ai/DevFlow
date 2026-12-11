@@ -13,6 +13,7 @@ const filtersSchema = z.object({
   assigneeId: z.string().max(64).optional(),
   label: z.string().trim().min(1).max(30).optional(),
   backlog: z.boolean().optional(),
+  boardFilter: z.enum(['all', 'active', 'backlog']).optional(),
 });
 const createSchema = z.object({ name: z.string().trim().min(2).max(50), filters: filtersSchema });
 export const savedTaskViewsRouter = Router();
