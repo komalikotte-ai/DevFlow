@@ -25,6 +25,7 @@ import { timeEntriesRouter } from './routes/timeEntries.routes';
 import { goalsRouter } from './routes/goals.routes';
 import { releasesRouter } from './routes/releases.routes';
 import { retrospectivesRouter } from './routes/retrospectives.routes';
+import { attachmentsRouter } from './routes/attachments.routes';
 
 export function createApp() {
   const app = express();
@@ -53,6 +54,7 @@ export function createApp() {
   app.use('/api', goalsRouter);
   app.use('/api', releasesRouter);
   app.use('/api', retrospectivesRouter);
+  app.use('/api', attachmentsRouter);
   app.use('/api', taskWatchersRouter);
   app.use('/api', tasksRouter);
   app.use('/api', sprintsRouter);

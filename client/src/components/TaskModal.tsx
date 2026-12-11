@@ -3,6 +3,7 @@ import { Trash2, X, Link2, Unlink, Eye, EyeOff } from 'lucide-react';
 import { api, errorMessage } from '../api/client';
 import { ErrorBox, timeAgo } from './ui';
 import TimeEntriesPanel from './TimeEntriesPanel';
+import AttachmentsPanel from './AttachmentsPanel';
 import { PRIORITIES, STATUSES, type Member, type Sprint, type Task, type TaskDependency, type TaskSummary } from '../types';
 
 interface Props { taskId: string; members: Member[]; sprints: Sprint[]; canEdit: boolean; canDelete: boolean; onClose: () => void; onChange: () => void }
@@ -188,6 +189,7 @@ export default function TaskModal({ taskId, members, sprints, canEdit, canDelete
 
             <p className="text-xs text-slate-500">Reported by {task.reporter.name} · {timeAgo(task.createdAt)}. Mention <code>{task.project?.key}-{task.number}</code> in a commit or PR to link it.</p>
             <TimeEntriesPanel taskId={task.id} canEdit={canEdit} />
+            <AttachmentsPanel taskId={task.id} canEdit={canEdit} />
             <section>
               <h3 className="mb-2 font-semibold">Comments ({task.comments?.length ?? 0})</h3>
               <ul className="space-y-3">

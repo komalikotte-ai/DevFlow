@@ -129,3 +129,7 @@ Project maintainers can create versioned releases, add a short release summary a
 
 ## Sprint retrospectives
 Each sprint has a shared retrospective with three structured sections: what went well, what to improve, and action items. Members can read the notes; project maintainers can create and update them. Notes are saved per sprint and removed when the sprint is deleted.
+
+
+## Task attachments
+Attach external design documents, specifications, and evidence links to tasks. Only HTTP/HTTPS URLs are accepted. Project members can view links; the uploader or a project maintainer can remove them. DevFlow stores link metadata rather than accepting arbitrary file uploads.

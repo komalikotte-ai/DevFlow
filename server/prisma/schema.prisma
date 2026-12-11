@@ -67,6 +67,7 @@ model User {
   timeEntries TimeEntry[]
   createdGoals ProjectGoal[] @relation("GoalCreator")
   authoredRetrospectives SprintRetrospective[] @relation("RetrospectiveAuthor")
+  taskAttachments TaskAttachment[] @relation("AttachmentUploader")
 }
 
 model Project {
@@ -146,6 +147,7 @@ model Task {
   dependents   TaskDependency[] @relation("TaskBlocking")
   watchers     TaskWatcher[]
   timeEntries  TimeEntry[]
+  attachments  TaskAttachment[]
   statusHistory TaskStatusChange[]
   @@unique([projectId, number])
   @@index([projectId, status])
@@ -407,4 +409,17 @@ model SprintRetrospective {
   createdAt   DateTime @default(now())
   sprint      Sprint   @relation(fields: [sprintId], references: [id], onDelete: Cascade)
   author      User     @relation("RetrospectiveAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+
+model TaskAttachment {
+  id           String   @id @default(cuid())
+  taskId       String
+  uploadedById String
+  name         String
+  url          String
+  createdAt    DateTime @default(now())
+  task         Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploadedBy   User     @relation("AttachmentUploader", fields: [uploadedById], references: [id], onDelete: Cascade)
+  @@index([taskId, createdAt])
 }
