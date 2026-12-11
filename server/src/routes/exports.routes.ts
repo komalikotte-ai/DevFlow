@@ -7,7 +7,7 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { assertProjectRole } from '../services/access';
 import { toCsv } from '../services/csv';
 
-const querySchema = z.object({ dataset: z.enum(['tasks','time-entries','milestones','releases','risks']) });
+const querySchema = z.object({ dataset: z.enum(['tasks','time-entries','milestones','releases','risks','documents','activity']) });
 export const exportsRouter = Router();
 
 exportsRouter.get('/projects/:projectId/exports.csv', requireAuth, validate(querySchema, 'query'), asyncHandler(async (req,res) => {
@@ -28,6 +28,12 @@ exportsRouter.get('/projects/:projectId/exports.csv', requireAuth, validate(quer
   } else if (dataset === 'releases') {
     const rows = await prisma.projectRelease.findMany({ where: { projectId }, orderBy: { targetDate: 'asc' } });
     csv = toCsv(['name','version','description','status','targetDate','releasedAt'], rows.map(r => [r.name,r.version,r.description,r.status,r.targetDate,r.releasedAt]));
+  } else if (dataset === 'documents') {
+    const rows = await prisma.projectDocument.findMany({ where: { projectId }, include: { author: { select: { name: true } } }, orderBy: { updatedAt: 'asc' } });
+    csv = toCsv(['title','content','author','createdAt','updatedAt'], rows.map(d => [d.title,d.content,d.author.name,d.createdAt,d.updatedAt]));
+  } else if (dataset === 'activity') {
+    const rows = await prisma.activityEvent.findMany({ where: { projectId }, include: { actor: { select: { name: true } } }, orderBy: { createdAt: 'asc' } });
+    csv = toCsv(['entityType','entityId','action','summary','actor','createdAt'], rows.map(e => [e.entityType,e.entityId,e.action,e.summary,e.actor?.name ?? 'System',e.createdAt]));
   } else {
     const rows = await prisma.projectRisk.findMany({ where: { projectId }, include: { reporter: { select: { name: true } } }, orderBy: { createdAt: 'asc' } });
     csv = toCsv(['title','description','mitigation','likelihood','impact','status','reviewDate','reporter'], rows.map(r => [r.title,r.description,r.mitigation,r.likelihood,r.impact,r.status,r.reviewDate,r.reporter.name]));
