@@ -12,6 +12,7 @@ describe('project list query validation', () => {
       pageSize: 12,
       sort: 'createdAt',
       order: 'desc',
+      includeArchived: 'false',
     });
   });
 
@@ -28,6 +29,7 @@ describe('project list query validation', () => {
       pageSize: 25,
       sort: 'name',
       order: 'asc',
+      includeArchived: 'false',
     });
   });
 
@@ -41,6 +43,8 @@ describe('project list query validation', () => {
   it('rejects unsupported sort fields and directions', () => {
     expect(projectListQuerySchema.safeParse({ sort: 'ownerId' }).success).toBe(false);
     expect(projectListQuerySchema.safeParse({ order: 'random' }).success).toBe(false);
+    expect(projectListQuerySchema.safeParse({ includeArchived: 'yes' }).success).toBe(false);
+    expect(projectListQuerySchema.parse({ includeArchived: 'true' }).includeArchived).toBe('true');
   });
 
   it('limits search text length', () => {

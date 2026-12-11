@@ -38,7 +38,9 @@ export default function ProjectDetail() {
   const [sprints, setSprints] = useState<Sprint[]>([]);
   const [tab, setTab] = useState<Tab>('Board');
   const [error, setError] = useState('');
+  const [archiveBusy, setArchiveBusy] = useState(false);
   const openTask = search.get('task');
+  const toggleArchive = async () => { setArchiveBusy(true); try { const response = await api.post(project?.archivedAt ? `/projects/${id}/restore` : `/projects/${id}/archive`); setProject(response.data.project); } catch (e) { setError(errorMessage(e)); } finally { setArchiveBusy(false); } };
 
   const load = useCallback(async () => {
     try {
@@ -65,7 +67,7 @@ export default function ProjectDetail() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="flex flex-wrap items-center gap-3"><span className="rounded bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">{project.key}</span><h1 className="text-2xl font-bold">{project.name}</h1><div className="ml-auto">{canManage && <CloneProjectButton projectId={id} onCloned={(newId)=>window.location.assign('/projects/'+newId)} />}</div></div>
+        <div className="flex flex-wrap items-center gap-3"><span className="rounded bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">{project.key}</span><h1 className="text-2xl font-bold">{project.name}</h1><div className="ml-auto flex items-center gap-2">{project.archivedAt && <span className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-600">Archived</span>}{canManage && <button className="btn-ghost" disabled={archiveBusy} onClick={toggleArchive}>{archiveBusy?'Saving…':project.archivedAt?'Restore':'Archive'}</button>}{canManage && <CloneProjectButton projectId={id} onCloned={(newId)=>window.location.assign('/projects/'+newId)} />}</div></div>
         {project.description && <p className="mt-1 text-sm text-slate-600">{project.description}</p>}
       </div>
       <div className="flex gap-1 border-b border-slate-200">
