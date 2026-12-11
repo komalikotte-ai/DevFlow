@@ -157,3 +157,7 @@ The Exports tab downloads CSV snapshots for tasks, time entries, milestones, rel
 
 ## Task checklists
 Each task supports an ordered checklist with completion state. Project members can view checklist progress; developers and above can add, complete, reorder, and remove checklist items. Checklist records are deleted with their parent task.
+
+
+## Project announcements
+Maintainers can publish project-wide announcements, pin important updates, and set optional expiry dates. Active announcements are visible to project members and are automatically hidden after expiry.
