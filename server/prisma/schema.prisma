@@ -128,6 +128,7 @@ model Task {
   dependencies TaskDependency[] @relation("TaskBlockedBy")
   dependents   TaskDependency[] @relation("TaskBlocking")
   watchers     TaskWatcher[]
+  statusHistory TaskStatusChange[]
   @@unique([projectId, number])
   @@index([projectId, status])
   @@index([assigneeId])
@@ -251,4 +252,14 @@ model NotificationPreference {
   githubActivity Boolean @default(true)
   user           User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   updatedAt      DateTime @updatedAt
+}
+
+
+model TaskStatusChange {
+  id        String     @id @default(cuid())
+  taskId    String
+  status    TaskStatus
+  changedAt DateTime   @default(now())
+  task      Task       @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  @@index([taskId, changedAt])
 }
