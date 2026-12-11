@@ -131,3 +131,27 @@ githubRouter.get('/projects/:projectId/github/metrics', requireAuth, asyncHandle
     averageMergeTimeHours: mergedCount ? Math.round(mergedDurationMs / mergedCount / 36e5 * 10) / 10 : null,
   });
 }));
+
+/** Show commit volume and latest contribution by GitHub author. */
+githubRouter.get('/projects/:projectId/github/contributors', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const rawDays = Number.parseInt(String(req.query.days ?? '30'), 10);
+  const days = Number.isFinite(rawDays) ? Math.min(180, Math.max(1, rawDays)) : 30;
+  const since = new Date(Date.now() - days * 864e5);
+  const commits = await prisma.gitCommit.findMany({
+    where: { projectId, committedAt: { gte: since } },
+    select: { sha: true, message: true, authorName: true, authorLogin: true, committedAt: true, url: true },
+    orderBy: { committedAt: 'desc' },
+  });
+  const authors = new Map<string, { author: string; login: string | null; commits: number; latestCommitAt: Date; latestMessage: string }>();
+  for (const commit of commits) {
+    const key = commit.authorLogin?.toLowerCase() || commit.authorName.toLowerCase();
+    const value = authors.get(key) ?? { author: commit.authorName, login: commit.authorLogin, commits: 0, latestCommitAt: commit.committedAt, latestMessage: commit.message };
+    value.commits += 1;
+    if (commit.committedAt > value.latestCommitAt) { value.latestCommitAt = commit.committedAt; value.latestMessage = commit.message; }
+    authors.set(key, value);
+  }
+  res.json({ windowDays: days, since, totalCommits: commits.length,
+    contributors: [...authors.values()].sort((a, b) => b.commits - a.commits), commits });
+}));
