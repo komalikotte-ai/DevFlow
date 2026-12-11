@@ -87,6 +87,7 @@ model Project {
   savedTaskViews SavedTaskView[]
   milestones    ProjectMilestone[]
   goals         ProjectGoal[]
+  releases      ProjectRelease[]
   activityEvents ActivityEvent[]
 }
 
@@ -366,4 +367,28 @@ model ProjectGoal {
   project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   createdBy   User       @relation("GoalCreator", fields: [createdById], references: [id], onDelete: Cascade)
   @@index([projectId, status, dueDate])
+}
+
+
+enum ReleaseStatus {
+  PLANNED
+  IN_PROGRESS
+  RELEASED
+  CANCELLED
+}
+
+model ProjectRelease {
+  id          String        @id @default(cuid())
+  projectId   String
+  name        String
+  version     String
+  description String        @default("")
+  status      ReleaseStatus @default(PLANNED)
+  targetDate  DateTime?
+  releasedAt  DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  @@unique([projectId, version])
+  @@index([projectId, status, targetDate])
 }
