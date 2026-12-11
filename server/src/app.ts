@@ -18,6 +18,7 @@ import { activityRouter } from './routes/activity.routes';
 import { notificationPreferencesRouter } from './routes/notificationPreferences.routes';
 import { taskTemplatesRouter } from './routes/taskTemplates.routes';
 import { searchRouter } from './routes/search.routes';
+import { milestonesRouter } from './routes/milestones.routes';
 
 export function createApp() {
   const app = express();
@@ -39,6 +40,7 @@ export function createApp() {
   app.use('/api', activityRouter);
   app.use('/api', taskTemplatesRouter);
   app.use('/api', searchRouter);
+  app.use('/api', milestonesRouter);
   app.use('/api', taskWatchersRouter);
   app.use('/api', tasksRouter);
   app.use('/api', sprintsRouter);
