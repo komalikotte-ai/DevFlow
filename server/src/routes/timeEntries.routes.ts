@@ -50,3 +50,42 @@ timeEntriesRouter.delete('/time-entries/:id', requireAuth, asyncHandler(async (r
   emitToProject(entry.task.projectId, 'task:changed', { taskId: entry.taskId, action: 'time-entry-removed' });
   res.status(204).end();
 }));
+
+const reportQuery = z.object({
+  from: z.coerce.date(),
+  to: z.coerce.date(),
+}).refine((value) => value.to >= value.from, { message: 'to must be on or after from' });
+
+/** Project-level time report grouped by contributor and task for a bounded date range. */
+timeEntriesRouter.get('/projects/:projectId/time-report', requireAuth, validate(reportQuery, 'query'), asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const { from, to } = reportQuery.parse(req.query);
+  const entries = await prisma.timeEntry.findMany({
+    where: { task: { projectId }, startedAt: { gte: from, lte: to } },
+    select: {
+      id: true, durationMinutes: true, startedAt: true, description: true,
+      user: { select: { id: true, name: true } },
+      task: { select: { id: true, number: true, title: true } },
+    },
+    orderBy: { startedAt: 'desc' },
+  });
+  const byContributor = new Map<string, { user: { id: string; name: string }; minutes: number; entries: number }>();
+  const byTask = new Map<string, { task: { id: string; number: number; title: string }; minutes: number; entries: number }>();
+  for (const entry of entries) {
+    const contributor = byContributor.get(entry.user.id) ?? { user: entry.user, minutes: 0, entries: 0 };
+    contributor.minutes += entry.durationMinutes; contributor.entries += 1;
+    byContributor.set(entry.user.id, contributor);
+    const task = byTask.get(entry.task.id) ?? { task: entry.task, minutes: 0, entries: 0 };
+    task.minutes += entry.durationMinutes; task.entries += 1;
+    byTask.set(entry.task.id, task);
+  }
+  const totalMinutes = entries.reduce((sum, entry) => sum + entry.durationMinutes, 0);
+  res.json({
+    range: { from, to },
+    totals: { minutes: totalMinutes, hours: Math.round(totalMinutes / 60 * 100) / 100, entries: entries.length },
+    contributors: [...byContributor.values()].sort((a, b) => b.minutes - a.minutes),
+    tasks: [...byTask.values()].sort((a, b) => b.minutes - a.minutes),
+    entries,
+  });
+}));
