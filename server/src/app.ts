@@ -33,6 +33,7 @@ import { slaRouter } from './routes/sla.routes';
 import { exportsRouter } from './routes/exports.routes';
 import { checklistsRouter } from './routes/checklists.routes';
 import { announcementsRouter } from './routes/announcements.routes';
+import { decisionsRouter } from './routes/decisions.routes';
 
 export function createApp() {
   const app = express();
@@ -69,6 +70,7 @@ export function createApp() {
   app.use('/api', exportsRouter);
   app.use('/api', checklistsRouter);
   app.use('/api', announcementsRouter);
+  app.use('/api', decisionsRouter);
   app.use('/api', taskWatchersRouter);
   app.use('/api', tasksRouter);
   app.use('/api', sprintsRouter);
