@@ -39,3 +39,23 @@ decisionsRouter.delete('/decisions/:id',requireAuth,asyncHandler(async(req,res)=
  await prisma.architectureDecision.delete({where:{id:current.id}});
  res.status(204).end();
 }));
+
+/** Provide a compact decision register for governance and follow-up. */
+decisionsRouter.get('/projects/:projectId/decisions/report', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const decisions = await prisma.architectureDecision.findMany({
+    where: { projectId },
+    select: { id: true, number: true, title: true, status: true, createdAt: true, updatedAt: true,
+      author: { select: { id: true, name: true } } },
+    orderBy: [{ number: 'desc' }],
+  });
+  const now = new Date();
+  const open = decisions.filter((decision) => decision.status === 'PROPOSED');
+  const aged = open.filter((decision) => now.getTime() - decision.createdAt.getTime() >= 14 * 864e5);
+  const byStatus = { proposed: open.length, accepted: decisions.filter((d) => d.status === 'ACCEPTED').length,
+    rejected: decisions.filter((d) => d.status === 'REJECTED').length,
+    superseded: decisions.filter((d) => d.status === 'SUPERSEDED').length };
+  res.json({ summary: { total: decisions.length, ...byStatus, proposalsOlderThan14Days: aged.length },
+    awaitingDecision: aged, decisions });
+}));
