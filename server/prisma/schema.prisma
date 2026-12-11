@@ -103,7 +103,9 @@ model Project {
   slaPolicy     ProjectSlaPolicy?
   announcements ProjectAnnouncement[]
   decisions ArchitectureDecision[]
-  availabilityEntries ProjectAvailability[] ActivityEvent[]
+  availabilityEntries ProjectAvailability[]
+  labels ProjectLabel[]
+  activityEvents ActivityEvent[]
 }
 
 model ProjectMember {
