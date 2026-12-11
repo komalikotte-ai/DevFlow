@@ -70,6 +70,25 @@ sprintsRouter.patch('/sprints/:id', requireAuth, validate(updateSchema), asyncHa
   res.json({ sprint: updated });
 }));
 
+sprintsRouter.get('/sprints/:id/scope-changes', requireAuth, asyncHandler(async (req, res) => {
+  const sprint = await prisma.sprint.findUnique({ where: { id: req.params.id }, select: { id: true, projectId: true, name: true } });
+  if (!sprint) throw new HttpError(404, 'Sprint not found');
+  await assertProjectRole(sprint.projectId, req.user!.id);
+  const limitValue = Number.parseInt(String(req.query.limit ?? '50'), 10);
+  const limit = Number.isFinite(limitValue) ? Math.min(100, Math.max(1, limitValue)) : 50;
+  const changes = await prisma.sprintScopeChange.findMany({
+    where: { sprintId: sprint.id },
+    include: { actor: { select: { id: true, name: true } } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  });
+  const [added, removed] = await Promise.all([
+    prisma.sprintScopeChange.count({ where: { sprintId: sprint.id, changeType: 'ADDED' } }),
+    prisma.sprintScopeChange.count({ where: { sprintId: sprint.id, changeType: 'REMOVED' } }),
+  ]);
+  res.json({ sprint, summary: { added, removed, netChange: added - removed }, changes });
+}));
+
 sprintsRouter.get('/sprints/:id/burndown', requireAuth, asyncHandler(async (req, res) => {
   const sprint = await prisma.sprint.findUnique({ where: { id: req.params.id } });
   if (!sprint) throw new HttpError(404, 'Sprint not found');
