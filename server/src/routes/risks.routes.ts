@@ -81,3 +81,27 @@ risksRouter.get('/projects/:projectId/risks/exposure', requireAuth, asyncHandler
     overdueReviews,
   });
 }));
+
+/** Return active risks requiring review, with overdue items first. */
+risksRouter.get('/projects/:projectId/risks/review-queue', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const now = new Date();
+  const horizon = new Date(now.getTime() + 7 * 864e5);
+  const risks = await prisma.projectRisk.findMany({
+    where: { projectId, status: { in: ['OPEN', 'MITIGATING'] } },
+    select: { id: true, title: true, likelihood: true, impact: true, status: true, reviewDate: true, updatedAt: true,
+      reporter: { select: { id: true, name: true } } },
+    orderBy: [{ reviewDate: 'asc' }, { updatedAt: 'asc' }],
+  });
+  const overdue = risks.filter((risk) => risk.reviewDate !== null && risk.reviewDate < now);
+  const dueSoon = risks.filter((risk) => risk.reviewDate !== null && risk.reviewDate >= now && risk.reviewDate <= horizon);
+  const unplanned = risks.filter((risk) => risk.reviewDate === null);
+  const score = (risk: typeof risks[number]) => (['LOW','MEDIUM','HIGH','CRITICAL'].indexOf(risk.likelihood) + 1) * (['LOW','MEDIUM','HIGH','CRITICAL'].indexOf(risk.impact) + 1);
+  const queue = [...risks].sort((a, b) => {
+    const overdueDiff = Number(!!b.reviewDate && b.reviewDate < now) - Number(!!a.reviewDate && a.reviewDate < now);
+    return overdueDiff || score(b) - score(a) || (a.reviewDate?.getTime() ?? Infinity) - (b.reviewDate?.getTime() ?? Infinity);
+  });
+  res.json({ summary: { total: risks.length, overdue: overdue.length, dueSoon: dueSoon.length, withoutReviewDate: unplanned.length },
+    overdue, dueSoon, unplanned, queue });
+}));
