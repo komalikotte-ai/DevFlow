@@ -96,3 +96,38 @@ githubRouter.post('/pulls/:id/reviews', requireAuth, validate(reviewSchema), asy
   emitToProject(pr.projectId, 'github:updated', { event: 'review' });
   res.status(201).json({ review });
 }));
+
+githubRouter.get('/projects/:projectId/github/metrics', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const [pulls, reviews] = await Promise.all([
+    prisma.pullRequest.findMany({
+      where: { projectId },
+      select: { state: true, openedAt: true, mergedAt: true },
+    }),
+    prisma.codeReview.findMany({
+      where: { pullRequest: { projectId } },
+      select: { status: true },
+    }),
+  ]);
+  const byState = { open: 0, closed: 0, merged: 0 };
+  let mergedDurationMs = 0;
+  let mergedCount = 0;
+  for (const pull of pulls) {
+    if (pull.state === 'open') byState.open += 1;
+    else if (pull.state === 'merged') {
+      byState.merged += 1;
+      if (pull.mergedAt) {
+        mergedDurationMs += pull.mergedAt.getTime() - pull.openedAt.getTime();
+        mergedCount += 1;
+      }
+    } else byState.closed += 1;
+  }
+  const reviewCounts = { APPROVED: 0, CHANGES_REQUESTED: 0, COMMENTED: 0 };
+  for (const review of reviews) reviewCounts[review.status] += 1;
+  res.json({
+    pullRequests: { total: pulls.length, ...byState },
+    reviews: { total: reviews.length, ...reviewCounts },
+    averageMergeTimeHours: mergedCount ? Math.round(mergedDurationMs / mergedCount / 36e5 * 10) / 10 : null,
+  });
+}));
