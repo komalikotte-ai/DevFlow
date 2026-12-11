@@ -99,6 +99,7 @@ model Sprint {
   startDate DateTime
   endDate   DateTime
   status    SprintStatus @default(PLANNED)
+  capacityPoints Int?
   createdAt DateTime     @default(now())
   project   Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   tasks     Task[]

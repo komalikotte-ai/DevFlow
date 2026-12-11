@@ -4,14 +4,14 @@ import { Empty, ErrorBox, ProgressBar } from './ui';
 import type { Sprint } from '../types';
 
 export default function SprintsTab({ projectId, sprints, canManage, onChange }: { projectId: string; sprints: Sprint[]; canManage: boolean; onChange: () => void }) {
-  const [form, setForm] = useState({ name: '', goal: '', startDate: '', endDate: '' });
+  const [form, setForm] = useState({ name: '', goal: '', startDate: '', endDate: '', capacityPoints: '' });
   const [error, setError] = useState('');
   const [burndown, setBurndown] = useState<{ sprintId: string; days: { date: string; remainingPoints: number; completedPoints: number }[]; totalScope: number } | null>(null);
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    try { await api.post(`/projects/${projectId}/sprints`, form); setForm({ name: '', goal: '', startDate: '', endDate: '' }); onChange(); } catch (err) { setError(errorMessage(err)); }
+    try { await api.post(`/projects/${projectId}/sprints`, { ...form, capacityPoints: form.capacityPoints ? Number(form.capacityPoints) : null }); setForm({ name: '', goal: '', startDate: '', endDate: '', capacityPoints: '' }); onChange(); } catch (err) { setError(errorMessage(err)); }
   };
   const showBurndown = async (id: string) => {
     setError('');
@@ -32,6 +32,7 @@ export default function SprintsTab({ projectId, sprints, canManage, onChange }: 
           <div className="sm:col-span-2"><label className="label" htmlFor="sgoal">Goal</label><input id="sgoal" className="input" value={form.goal} onChange={(e) => setForm({ ...form, goal: e.target.value })} /></div>
           <div><label className="label" htmlFor="sstart">Start</label><input id="sstart" type="date" className="input" required value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></div>
           <div><label className="label" htmlFor="send">End</label><input id="send" type="date" className="input" required value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} /></div>
+          <div><label className="label" htmlFor="scapacity">Capacity (points)</label><input id="scapacity" type="number" min="1" max="10000" className="input" value={form.capacityPoints} onChange={(e) => setForm({ ...form, capacityPoints: e.target.value })} placeholder="Optional" /></div>
           <div className="sm:col-span-5"><button className="btn">Create sprint</button></div>
         </form>
       )}
@@ -47,7 +48,8 @@ export default function SprintsTab({ projectId, sprints, canManage, onChange }: 
           </div>
           {s.goal && <p className="mb-3 text-sm text-slate-600">{s.goal}</p>}
           <ProgressBar value={s.doneTasks} max={s.totalTasks} />
-          <p className="mt-2 text-xs text-slate-500">{s.doneTasks}/{s.totalTasks} tasks · {s.donePoints}/{s.totalPoints} points</p>
+          <p className="mt-2 text-xs text-slate-500">{s.doneTasks}/{s.totalTasks} tasks · {s.donePoints}/{s.totalPoints} points{s.capacityPoints ? ` · ${s.totalPoints}/${s.capacityPoints} capacity` : ""}</p>
+          {s.capacityPoints && <div className="mt-2"><div className="mb-1 flex justify-between text-xs text-slate-500"><span>Capacity used</span><span>{s.capacityUsed}%</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className={`h-full ${Number(s.capacityUsed) > 100 ? "bg-red-500" : "bg-brand-500"}`} style={{ width: Math.min(100, s.capacityUsed ?? 0) + "%" }} /></div>{Number(s.capacityUsed) > 100 && <p className="mt-1 text-xs text-red-600">Sprint is over capacity.</p>}</div>}
           {burndown?.sprintId === s.id && <div className="mt-4 rounded-lg bg-slate-50 p-3"><div className="mb-2 flex justify-between text-xs text-slate-500"><span>Daily remaining points</span><span>Scope: {burndown.totalScope}</span></div><div className="flex h-24 items-end gap-1 overflow-x-auto">{burndown.days.map((day) => <div key={day.date} title={day.date + ': ' + day.remainingPoints + ' remaining'} className="min-w-3 flex-1 rounded-t bg-brand-500" style={{ height: Math.max(3, burndown.totalScope ? day.remainingPoints / burndown.totalScope * 100 : 3) + '%' }} />)}</div><p className="mt-2 text-xs text-slate-500">Bars show remaining work by day. Hover a bar to see its date and points.</p></div>}
         </div>
       ))}

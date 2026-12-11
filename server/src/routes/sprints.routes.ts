@@ -13,11 +13,13 @@ const createSchema = z.object({
   goal: z.string().max(500).default(''),
   startDate: z.coerce.date(),
   endDate: z.coerce.date(),
+  capacityPoints: z.number().int().min(1).max(10000).nullable().optional(),
 }).refine((v) => v.endDate > v.startDate, { message: 'endDate must be after startDate', path: ['endDate'] });
 const updateSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   goal: z.string().max(500).optional(),
   status: z.enum(['PLANNED', 'ACTIVE', 'COMPLETED']).optional(),
+  capacityPoints: z.number().int().min(1).max(10000).nullable().optional(),
 });
 
 export const sprintsRouter = Router();
@@ -36,6 +38,8 @@ sprintsRouter.get('/projects/:projectId/sprints', requireAuth, asyncHandler(asyn
       doneTasks: tasks.filter((t) => t.status === 'DONE').length,
       totalPoints: tasks.reduce((a, t) => a + (t.points ?? 0), 0),
       donePoints: tasks.filter((t) => t.status === 'DONE').reduce((a, t) => a + (t.points ?? 0), 0),
+      capacityPoints: s.capacityPoints,
+      capacityUsed: s.capacityPoints ? Math.round(tasks.reduce((a, t) => a + (t.points ?? 0), 0) / s.capacityPoints * 100) : null,
     })),
   });
 }));
