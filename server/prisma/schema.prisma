@@ -94,6 +94,7 @@ model Project {
   releases      ProjectRelease[]
   documents     ProjectDocument[]
   risks         ProjectRisk[]
+  slaPolicy     ProjectSlaPolicy?
   activityEvents ActivityEvent[]
 }
 
@@ -474,4 +475,16 @@ model ProjectRisk {
   project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   reporter    User       @relation("RiskReporter", fields: [reporterId], references: [id], onDelete: Cascade)
   @@index([projectId, status, impact])
+}
+
+
+model ProjectSlaPolicy {
+  id            String   @id @default(cuid())
+  projectId     String   @unique
+  criticalHours Int      @default(4)
+  highHours     Int      @default(24)
+  mediumHours   Int      @default(72)
+  lowHours      Int      @default(120)
+  updatedAt     DateTime @updatedAt
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
 }
