@@ -141,3 +141,7 @@ The Workload tab summarizes open tasks, completed tasks, open story points, over
 
 ## Project knowledge base
 The Docs tab provides lightweight project pages for onboarding notes, architecture decisions, setup instructions, and runbooks. Pages are project-scoped; developers can create and edit their own pages, while maintainers can moderate pages created by others.
+
+
+## Project risk register
+Track project risks with likelihood, impact, mitigation notes, review dates, and lifecycle state. Project members can read the register; developers can report risks, while reporters and maintainers can update or close them.
