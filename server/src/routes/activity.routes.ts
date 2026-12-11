@@ -93,3 +93,25 @@ activityRouter.get('/projects/:projectId/activity/contributors', requireAuth, va
     topActions: actionGroups.map((group) => ({ action: group.action, events: group._count._all })),
   });
 }));
+
+const dailyActivityQuery = z.object({ days: z.coerce.number().int().min(7).max(90).default(30) });
+/** Return a daily collaboration trend for a project. */
+activityRouter.get('/projects/:projectId/activity/daily', requireAuth, validate(dailyActivityQuery, 'query'), asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const { days } = dailyActivityQuery.parse(req.query);
+  const since = new Date(Date.now() - days * 864e5);
+  const events = await prisma.activityEvent.findMany({
+    where: { projectId, createdAt: { gte: since } },
+    select: { actorId: true, createdAt: true },
+  });
+  const byDay = new Map<string, { date: string; events: number; actors: Set<string> }>();
+  for (const event of events) {
+    const date = event.createdAt.toISOString().slice(0, 10);
+    const value = byDay.get(date) ?? { date, events: 0, actors: new Set<string>() };
+    value.events += 1; if (event.actorId) value.actors.add(event.actorId); byDay.set(date, value);
+  }
+  const series = [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date))
+    .map((item) => ({ date: item.date, events: item.events, contributors: item.actors.size }));
+  res.json({ windowDays: days, totalEvents: events.length, activeDays: series.length, series });
+}));
