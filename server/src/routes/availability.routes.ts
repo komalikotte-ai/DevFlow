@@ -31,3 +31,51 @@ availabilityRouter.delete('/availability/:id',requireAuth,asyncHandler(async(req
  emitToProject(entry.projectId,'project:availability',{action:'deleted',id:entry.id});
  res.status(204).end();
 }));
+
+const availabilityRange = z.object({
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+}).refine((range) => !range.from || !range.to || range.to >= range.from, {
+  message: 'to must be on or after from',
+});
+
+/** Summarize who is unavailable or in focus mode during a requested window. */
+availabilityRouter.get('/projects/:projectId/availability/summary', requireAuth, validate(availabilityRange, 'query'), asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const range = availabilityRange.parse(req.query);
+  const from = range.from ?? new Date();
+  const to = range.to ?? new Date(from.getTime() + 30 * 864e5);
+  const entries = await prisma.projectAvailability.findMany({
+    where: { projectId, startDate: { lte: to }, endDate: { gte: from } },
+    include: { user: { select: { id: true, name: true } } },
+    orderBy: [{ startDate: 'asc' }, { user: { name: 'asc' } }],
+  });
+  const members = await prisma.projectMember.findMany({
+    where: { projectId },
+    select: { user: { select: { id: true, name: true } } },
+  });
+  const byMember = members.map(({ user }) => {
+    const periods = entries.filter((entry) => entry.userId === user.id);
+    return {
+      user,
+      periods,
+      timeOffPeriods: periods.filter((entry) => entry.kind === 'TIME_OFF').length,
+      limitedPeriods: periods.filter((entry) => entry.kind === 'LIMITED').length,
+      focusPeriods: periods.filter((entry) => entry.kind === 'FOCUS').length,
+      hasTimeOff: periods.some((entry) => entry.kind === 'TIME_OFF'),
+    };
+  });
+  res.json({
+    range: { from, to },
+    totals: {
+      members: members.length,
+      membersWithTimeOff: byMember.filter((member) => member.hasTimeOff).length,
+      entries: entries.length,
+      timeOff: entries.filter((entry) => entry.kind === 'TIME_OFF').length,
+      limited: entries.filter((entry) => entry.kind === 'LIMITED').length,
+      focus: entries.filter((entry) => entry.kind === 'FOCUS').length,
+    },
+    members: byMember,
+  });
+}));
