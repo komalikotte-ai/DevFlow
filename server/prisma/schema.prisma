@@ -64,6 +64,7 @@ model User {
   activityEvents     ActivityEvent[] @relation("ActivityActor")
   notificationPreference NotificationPreference?
   savedTaskViews SavedTaskView[]
+  timeEntries TimeEntry[]
 }
 
 model Project {
@@ -139,6 +140,7 @@ model Task {
   dependencies TaskDependency[] @relation("TaskBlockedBy")
   dependents   TaskDependency[] @relation("TaskBlocking")
   watchers     TaskWatcher[]
+  timeEntries  TimeEntry[]
   statusHistory TaskStatusChange[]
   @@unique([projectId, number])
   @@index([projectId, status])
@@ -321,4 +323,19 @@ model SavedTaskView {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([projectId, userId, name])
   @@index([userId, projectId])
+}
+
+
+model TimeEntry {
+  id              String   @id @default(cuid())
+  taskId          String
+  userId          String
+  description     String   @default("")
+  durationMinutes Int
+  startedAt       DateTime @default(now())
+  createdAt       DateTime @default(now())
+  task            Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([taskId, startedAt])
+  @@index([userId, startedAt])
 }

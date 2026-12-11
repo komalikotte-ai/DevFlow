@@ -113,3 +113,7 @@ Each user can save named Kanban views per project. Saved views are private to th
 
 ## Project calendar
 The Calendar tab combines task due dates, project milestone targets, and sprint start/end dates into a single monthly schedule. The API supports optional `from`, `to`, and comma-separated `types` filters and enforces project membership.
+
+
+## Task time tracking
+Project members can log work sessions against tasks with a duration and description. Entries are visible to project members; authors can remove their own entries, while project maintainers can moderate entries. The task panel shows the total logged time.
