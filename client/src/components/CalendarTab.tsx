@@ -31,7 +31,7 @@ export default function CalendarTab({ projectId }: { projectId: string }) {
         <h3 className="mb-3 font-semibold">{day}</h3>
         <ul className="space-y-3">{items.map((item, index) => <li key={item.type + item.id + index} className="flex items-start gap-3">
           <Clock3 size={16} className="mt-0.5 text-slate-400" />
-          <div className="min-w-0 flex-1"><p className="text-sm font-medium">{item.title}</p><p className="text-xs text-slate-500">{typeLabel[item.type] ?? item.type} · {item.status.replaceAll('_', ' ').toLowerCase()}{item.assignee ? ` · ${item.assignee.name}` : ''}</p></div>
+          <div className="min-w-0 flex-1"><p className="text-sm font-medium">{item.title}</p><p className="text-xs text-slate-500">{typeLabel[item.type] ?? item.type} · {item.status.replace(/_/g, ' ').toLowerCase()}{item.assignee ? ` · ${item.assignee.name}` : ''}</p></div>
           {item.priority && <span className="text-xs text-slate-500">{item.priority}</span>}
         </li>)}</ul>
       </section>)}
