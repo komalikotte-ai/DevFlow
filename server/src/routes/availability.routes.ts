@@ -10,9 +10,9 @@ import {emitToProject} from '../lib/socket';
 const createSchema=z.object({kind:z.enum(['TIME_OFF','LIMITED','FOCUS']),startDate:z.coerce.date(),endDate:z.coerce.date(),note:z.string().max(500).default('')}).refine(v=>v.endDate>=v.startDate,{message:'End date must be on or after start date',path:['endDate']});
 export const availabilityRouter=Router();
 availabilityRouter.get('/projects/:projectId/availability',requireAuth,asyncHandler(async(req,res)=>{
- await assertProjectRole(req.params.projectId,req.user!.id);
+ const member=await assertProjectRole(req.params.projectId,req.user!.id);
  const entries=await prisma.projectAvailability.findMany({where:{projectId:req.params.projectId},include:{user:{select:{id:true,name:true}}},orderBy:[{startDate:'asc'},{createdAt:'desc'}]});
- res.json({entries});
+ res.json({entries:entries.map(entry=>({...entry,canDelete:entry.userId===req.user!.id||['OWNER','MAINTAINER'].includes(member.role)}))});
 }));
 availabilityRouter.post('/projects/:projectId/availability',requireAuth,validate(createSchema),asyncHandler(async(req,res)=>{
  await assertProjectRole(req.params.projectId,req.user!.id,'DEVELOPER');
