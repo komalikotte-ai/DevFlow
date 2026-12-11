@@ -1,0 +1,9 @@
+import {useState,type FormEvent} from 'react';
+import {Copy,Loader2} from 'lucide-react';
+import {api,errorMessage} from '../api/client';
+import {ErrorBox} from './ui';
+export default function CloneProjectButton({projectId,onCloned}:{projectId:string;onCloned:(id:string)=>void}){
+ const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[form,setForm]=useState({name:'',key:''});
+ const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError('');try{const response=await api.post(`/projects/${projectId}/clone`,form);onCloned(response.data.project.id);setOpen(false);}catch(e){setError(errorMessage(e));}finally{setBusy(false);}};
+ return <div className="relative"><button className="btn-ghost inline-flex items-center gap-2" onClick={()=>setOpen(!open)}><Copy size={15}/> Clone project</button>{open&&<form onSubmit={submit} className="absolute right-0 z-20 mt-2 w-80 space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xl"><h3 className="font-semibold">Clone project structure</h3><ErrorBox message={error}/><input className="input" placeholder="New project name" required minLength={2} maxLength={80} value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/><input className="input uppercase" placeholder="New key (2–6 letters)" required pattern="[A-Za-z]{2,6}" value={form.key} onChange={e=>setForm({...form,key:e.target.value.toUpperCase()})}/><p className="text-xs text-slate-500">Copies sprints, open task structure, templates, goals, milestones, releases, and labels. Members, assignments, GitHub secrets, and historical activity are not copied.</p><div className="flex gap-2"><button className="btn flex-1" disabled={busy}>{busy?<Loader2 size={15} className="animate-spin"/>:'Create clone'}</button><button type="button" className="btn-ghost" onClick={()=>setOpen(false)}>Cancel</button></div></form>}</div>;
+}
