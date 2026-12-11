@@ -88,6 +88,7 @@ model Project {
   taskCounter   Int       @default(0)
   ownerId       String
   createdAt     DateTime  @default(now())
+  archivedAt    DateTime?
   members       ProjectMember[]
   tasks         Task[]
   sprints       Sprint[]
