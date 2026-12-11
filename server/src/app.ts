@@ -15,6 +15,7 @@ import { githubRouter } from './routes/github.routes';
 import { dashboardRouter } from './routes/dashboard.routes';
 import { taskWatchersRouter } from './routes/taskWatchers.routes';
 import { activityRouter } from './routes/activity.routes';
+import { notificationPreferencesRouter } from './routes/notificationPreferences.routes';
 
 export function createApp() {
   const app = express();
@@ -31,6 +32,7 @@ export function createApp() {
   app.use('/api/users', usersRouter);
   app.use('/api/projects', projectsRouter);
   app.use('/api/notifications', notificationsRouter);
+  app.use('/api', notificationPreferencesRouter);
   app.use('/api/dashboard', dashboardRouter);
   app.use('/api', activityRouter);
   app.use('/api', taskWatchersRouter);
