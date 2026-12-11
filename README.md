@@ -105,3 +105,7 @@ Project maintainers can create, edit, and delete reusable task templates. Templa
 
 ## GitHub sync reliability
 Manual repository sync reads up to five pages of 100 commits and pull requests, rather than silently stopping at the first 30 records. Requests use a 12-second timeout and bounded retries for transient server/rate-limit responses. Configure `GITHUB_TOKEN` for private repositories and higher API quotas; repeated rate limiting returns a clear 429 response.
+
+
+## Saved task views
+Each user can save named Kanban views per project. Saved views are private to their creator, validated, and support board mode plus optional status, priority, assignee, label, and backlog criteria. API: `GET/POST /api/projects/:projectId/saved-views` and `DELETE /api/saved-views/:id`.

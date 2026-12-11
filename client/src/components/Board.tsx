@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { api, errorMessage } from '../api/client';
 import { ErrorBox, PriorityBadge } from './ui';
@@ -16,8 +16,18 @@ export default function Board({ projectId, projectKey, tasks, members, sprints, 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkStatus, setBulkStatus] = useState<TaskStatus>('TODO');
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [savedViews, setSavedViews] = useState<{ id: string; name: string; filters: { boardFilter?: 'all' | 'active' | 'backlog' } }[]>([]);
+  const [viewName, setViewName] = useState('');
+  const [selectedViewId, setSelectedViewId] = useState('');
   const [form, setForm] = useState({ title: '', priority: 'MEDIUM', assigneeId: '', sprintId: '', points: '' });
   const activeSprint = sprints.find((s) => s.status === 'ACTIVE');
+  useEffect(() => { api.get(`/projects/${projectId}/saved-views`).then((r) => setSavedViews(r.data.views)).catch((e) => setError(errorMessage(e))); }, [projectId]);
+  const saveView = async () => {
+    if (viewName.trim().length < 2) return;
+    try { const r = await api.post(`/projects/${projectId}/saved-views`, { name: viewName.trim(), filters: { boardFilter: filter } }); setSavedViews((items) => [...items, r.data.view].sort((a, b) => a.name.localeCompare(b.name))); setViewName(''); }
+    catch (e) { setError(errorMessage(e)); }
+  };
+  const deleteView = async (id: string) => { try { await api.delete(`/saved-views/${id}`); setSavedViews((items) => items.filter((v) => v.id !== id)); } catch (e) { setError(errorMessage(e)); } };
 
   const visible = tasks.filter((t) => filter === 'all' ? true : filter === 'backlog' ? !t.sprintId : t.sprintId === activeSprint?.id);
 
@@ -61,7 +71,7 @@ export default function Board({ projectId, projectKey, tasks, members, sprints, 
             </button>
           ))}
         </div>
-        {canEdit && <button className="btn ml-auto" onClick={() => setAdding(!adding)}><Plus size={16} /> New task</button>}
+        <div className="ml-auto flex flex-wrap items-center gap-2">{savedViews.length > 0 && <select className="input max-w-48" value={selectedViewId} onChange={(e) => { setSelectedViewId(e.target.value); const view = savedViews.find((v) => v.id === e.target.value); if (view?.filters.boardFilter) setFilter(view.filters.boardFilter); }}><option value="">Saved views…</option>{savedViews.map((view) => <option key={view.id} value={view.id}>{view.name}</option>)}</select>}{canEdit && <><input className="input max-w-36" placeholder="View name" value={viewName} onChange={(e) => setViewName(e.target.value)} /><button className="btn-ghost" disabled={viewName.trim().length < 2} onClick={saveView}>Save view</button>{selectedViewId && <button className="btn-ghost text-red-600" onClick={() => { deleteView(selectedViewId); setSelectedViewId(""); }}>Delete view</button>}<button className="btn" onClick={() => setAdding(!adding)}><Plus size={16} /> New task</button></>}</div>
       </div>
       {selectedIds.length > 0 && <div className="card flex flex-wrap items-center gap-3"><strong className="text-sm">{selectedIds.length} selected</strong><select className="input max-w-48" value={bulkStatus} onChange={(e) => setBulkStatus(e.target.value as TaskStatus)}>{STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select><button className="btn" disabled={bulkBusy} onClick={applyBulkStatus}>{bulkBusy ? 'Updating…' : 'Update selected'}</button><button className="btn-ghost" onClick={() => setSelectedIds([])}>Clear</button></div>}
       <ErrorBox message={error} />
