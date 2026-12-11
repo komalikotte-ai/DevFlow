@@ -149,3 +149,7 @@ Track project risks with likelihood, impact, mitigation notes, review dates, and
 
 ## Project response-time policies
 Maintainers can configure response targets in hours for critical, high, medium, and low priority tasks. The SLA overview compares open task age against the matching target and flags breached items. This is an age-based operational indicator, not an external uptime or contractual SLA guarantee.
+
+
+## Project data exports
+The Exports tab downloads CSV snapshots for tasks, time entries, milestones, releases, and risks. The API enforces project membership, escapes CSV values (including commas, quotes, and line breaks), and streams a dataset-specific attachment.
