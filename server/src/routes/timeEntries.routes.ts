@@ -89,3 +89,31 @@ timeEntriesRouter.get('/projects/:projectId/time-report', requireAuth, validate(
     entries,
   });
 }));
+
+const trendQuery = z.object({ from: z.coerce.date(), to: z.coerce.date() })
+  .refine((value) => value.to >= value.from, { message: 'to must be on or after from' });
+/** Group project time logs by UTC day and contributor for trend charts. */
+timeEntriesRouter.get('/projects/:projectId/time-report/daily', requireAuth, validate(trendQuery, 'query'), asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const { from, to } = trendQuery.parse(req.query);
+  const entries = await prisma.timeEntry.findMany({
+    where: { task: { projectId }, startedAt: { gte: from, lte: to } },
+    select: { durationMinutes: true, startedAt: true, user: { select: { id: true, name: true } } },
+    orderBy: { startedAt: 'asc' },
+  });
+  const days = new Map<string, { date: string; minutes: number; entries: number; contributors: Map<string, { user: { id: string; name: string }; minutes: number }> }>();
+  for (const entry of entries) {
+    const date = entry.startedAt.toISOString().slice(0, 10);
+    const day = days.get(date) ?? { date, minutes: 0, entries: 0, contributors: new Map() };
+    day.minutes += entry.durationMinutes; day.entries += 1;
+    const contributor = day.contributors.get(entry.user.id) ?? { user: entry.user, minutes: 0 };
+    contributor.minutes += entry.durationMinutes; day.contributors.set(entry.user.id, contributor);
+    days.set(date, day);
+  }
+  const series = [...days.values()].map((day) => ({ date: day.date, minutes: day.minutes, hours: Math.round(day.minutes / 60 * 100) / 100,
+    entries: day.entries, contributors: [...day.contributors.values()].sort((a, b) => b.minutes - a.minutes) }));
+  const totalMinutes = series.reduce((sum, day) => sum + day.minutes, 0);
+  res.json({ range: { from, to }, summary: { days: series.length, entries: entries.length, totalMinutes,
+    averageMinutesPerActiveDay: series.length ? Math.round(totalMinutes / series.length) : 0 }, series });
+}));
