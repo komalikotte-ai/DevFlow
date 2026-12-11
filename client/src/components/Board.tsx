@@ -13,6 +13,9 @@ export default function Board({ projectId, projectKey, tasks, members, sprints, 
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<'all' | 'active' | 'backlog'>('all');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkStatus, setBulkStatus] = useState<TaskStatus>('TODO');
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [form, setForm] = useState({ title: '', priority: 'MEDIUM', assigneeId: '', sprintId: '', points: '' });
   const activeSprint = sprints.find((s) => s.status === 'ACTIVE');
 
@@ -33,6 +36,15 @@ export default function Board({ projectId, projectKey, tasks, members, sprints, 
     } catch (err) { setError(errorMessage(err)); }
   };
 
+  const toggleSelected = (id: string) => setSelectedIds((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
+  const applyBulkStatus = async () => {
+    if (!selectedIds.length) return;
+    setBulkBusy(true); setError('');
+    try { await api.patch(`/projects/${projectId}/tasks/bulk`, { taskIds: selectedIds, status: bulkStatus }); setSelectedIds([]); onChange(); }
+    catch (err) { setError(errorMessage(err)); }
+    finally { setBulkBusy(false); }
+  };
+
   const move = async (id: string, status: TaskStatus) => {
     const task = tasks.find((t) => t.id === id);
     if (!task || task.status === status) return;
@@ -51,6 +63,7 @@ export default function Board({ projectId, projectKey, tasks, members, sprints, 
         </div>
         {canEdit && <button className="btn ml-auto" onClick={() => setAdding(!adding)}><Plus size={16} /> New task</button>}
       </div>
+      {selectedIds.length > 0 && <div className="card flex flex-wrap items-center gap-3"><strong className="text-sm">{selectedIds.length} selected</strong><select className="input max-w-48" value={bulkStatus} onChange={(e) => setBulkStatus(e.target.value as TaskStatus)}>{STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select><button className="btn" disabled={bulkBusy} onClick={applyBulkStatus}>{bulkBusy ? 'Updating…' : 'Update selected'}</button><button className="btn-ghost" onClick={() => setSelectedIds([])}>Clear</button></div>}
       <ErrorBox message={error} />
       {adding && (
         <form onSubmit={create} className="card grid gap-3 sm:grid-cols-5">
@@ -79,7 +92,7 @@ export default function Board({ projectId, projectKey, tasks, members, sprints, 
                 {colTasks.map((t) => (
                   <div key={t.id} draggable={canEdit} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} onClick={() => onOpen(t.id)}
                     className="cursor-pointer rounded-lg border border-slate-200 bg-white p-3 shadow-sm hover:border-brand-500">
-                    <p className="text-sm font-medium">{t.title}</p>
+                    <div className="mb-2 flex items-center gap-2"><input aria-label={'Select ' + t.title} type="checkbox" checked={selectedIds.includes(t.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggleSelected(t.id)} /><p className="text-sm font-medium">{t.title}</p></div>
                     {t.labels.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{t.labels.map((label) => (
                       <span key={label} className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-medium text-brand-700">{label}</span>
                     ))}</div>}
