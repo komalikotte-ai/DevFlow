@@ -74,6 +74,7 @@ model User {
   authoredDecisions ArchitectureDecision[] @relation("DecisionAuthor")
   requestedTaskApprovals TaskApproval[] @relation("ApprovalRequester")
   reviewedTaskApprovals TaskApproval[] @relation("ApprovalReviewer")
+  sprintScopeChanges SprintScopeChange[] @relation("SprintScopeActor")
 }
 
 model Project {
@@ -129,6 +130,7 @@ model Sprint {
   project   Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   tasks     Task[]
   retrospective SprintRetrospective?
+  scopeChanges SprintScopeChange[]
   @@index([projectId])
 }
 
@@ -533,6 +535,11 @@ enum TaskApprovalStatus {
   REJECTED
 }
 
+enum SprintScopeChangeType {
+  ADDED
+  REMOVED
+}
+
 enum DecisionStatus {
   PROPOSED
   ACCEPTED
@@ -573,4 +580,18 @@ model TaskApproval {
   reviewer    User               @relation("ApprovalReviewer", fields: [reviewerId], references: [id], onDelete: Cascade)
   @@index([taskId, status, requestedAt])
   @@index([reviewerId, status])
+}
+
+
+model SprintScopeChange {
+  id         String                 @id @default(cuid())
+  sprintId   String
+  actorId    String?
+  taskNumber Int
+  taskTitle  String
+  changeType SprintScopeChangeType
+  createdAt  DateTime               @default(now())
+  sprint     Sprint                 @relation(fields: [sprintId], references: [id], onDelete: Cascade)
+  actor      User?                  @relation("SprintScopeActor", fields: [actorId], references: [id], onDelete: SetNull)
+  @@index([sprintId, createdAt])
 }
