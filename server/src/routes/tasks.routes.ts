@@ -129,6 +129,16 @@ tasksRouter.get('/tasks/:id', requireAuth, asyncHandler(async (req, res) => {
   res.json({ task });
 }));
 
+tasksRouter.get('/tasks/:id/status-history', requireAuth, asyncHandler(async (req, res) => {
+  const task = await loadTask(req.params.id, req.user!.id);
+  const history = await prisma.taskStatusChange.findMany({
+    where: { taskId: task.id },
+    orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
+    select: { id: true, status: true, changedAt: true },
+  });
+  res.json({ history });
+}));
+
 tasksRouter.get('/tasks/:id/dependencies', requireAuth, asyncHandler(async (req, res) => {
   const task = await loadTask(req.params.id, req.user!.id);
   const [dependencies, dependents] = await Promise.all([
