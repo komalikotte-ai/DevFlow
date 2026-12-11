@@ -21,7 +21,7 @@ export interface Project {
 }
 export interface Sprint {
   id: string; name: string; goal: string; status: 'PLANNED' | 'ACTIVE' | 'COMPLETED';
-  startDate: string; endDate: string; totalTasks: number; doneTasks: number; totalPoints: number; donePoints: number;
+  startDate: string; endDate: string; totalTasks: number; doneTasks: number; totalPoints: number; donePoints: number; capacityPoints?: number | null; capacityUsed?: number | null;
 }
 export interface Commit { id: string; sha: string; message: string; authorName: string; url: string; committedAt: string; project?: { key: string } }
 export interface Review { id: string; status: 'APPROVED' | 'CHANGES_REQUESTED' | 'COMMENTED'; body: string; reviewer: Person; createdAt: string }
