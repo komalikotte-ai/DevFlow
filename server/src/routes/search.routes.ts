@@ -28,3 +28,26 @@ searchRouter.get('/search', requireAuth, validate(searchSchema, 'query'), asyncH
   };
   res.json({ query: q, results, total: Object.values(results).reduce((sum, group) => sum + group.length, 0) });
 }));
+
+const suggestionSchema = z.object({ q: z.string().trim().min(2).max(80), limit: z.coerce.number().int().min(1).max(10).default(5) });
+/** Return small, membership-scoped suggestions for global search inputs. */
+searchRouter.get('/search/suggestions', requireAuth, validate(suggestionSchema, 'query'), asyncHandler(async (req, res) => {
+  const { q, limit } = suggestionSchema.parse(req.query);
+  const contains = { contains: q, mode: 'insensitive' as const };
+  const memberScope = { members: { some: { userId: req.user!.id } } };
+  const [projects, tasks, pulls] = await Promise.all([
+    prisma.project.findMany({ where: { ...memberScope, OR: [{ name: contains }, { key: contains }] },
+      select: { id: true, name: true, key: true }, orderBy: { name: 'asc' }, take: limit }),
+    prisma.task.findMany({ where: { project: memberScope, title: contains },
+      select: { id: true, title: true, number: true, project: { select: { id: true, key: true } } },
+      orderBy: { updatedAt: 'desc' }, take: limit }),
+    prisma.pullRequest.findMany({ where: { project: memberScope, title: contains },
+      select: { id: true, number: true, title: true, state: true, project: { select: { id: true, key: true } } },
+      orderBy: { openedAt: 'desc' }, take: limit }),
+  ]);
+  res.json({ query: q, suggestions: [
+    ...projects.map((item) => ({ type: 'PROJECT' as const, id: item.id, label: item.name, detail: item.key })),
+    ...tasks.map((item) => ({ type: 'TASK' as const, id: item.id, label: item.title, detail: `${item.project.key}-${item.number}`, projectId: item.project.id })),
+    ...pulls.map((item) => ({ type: 'PULL_REQUEST' as const, id: item.id, label: item.title, detail: `#${item.number} · ${item.state}`, projectId: item.project.id })),
+  ] });
+}));
