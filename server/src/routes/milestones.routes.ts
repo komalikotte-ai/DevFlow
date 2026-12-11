@@ -8,7 +8,7 @@ import { HttpError } from '../utils/httpError';
 import { assertProjectRole } from '../services/access';
 import { emitToProject } from '../lib/socket';
 
-const createSchema = z.object({ name: z.string().trim().min(2).max(100), description: z.string().max(1000).default(''), targetDate: z.coerce.date().nullable().optional() });
+const createSchema = z.object({ name: z.string().trim().min(2).max(100), description: z.string().max(1000).default(''), targetDate: z.union([z.coerce.date(), z.null()]).optional() });
 const updateSchema = z.object({ name: z.string().trim().min(2).max(100).optional(), description: z.string().max(1000).optional(), targetDate: z.coerce.date().nullable().optional(), status: z.enum(['PLANNED', 'IN_PROGRESS', 'COMPLETED']).optional() });
 export const milestonesRouter = Router();
 
