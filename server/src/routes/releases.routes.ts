@@ -46,3 +46,26 @@ releasesRouter.delete('/releases/:id', requireAuth, asyncHandler(async (req, res
   emitToProject(release.projectId, 'task:changed', { action: 'release-deleted' });
   res.status(204).end();
 }));
+
+/** Summarize release readiness from the existing release schedule. */
+releasesRouter.get('/projects/:projectId/releases/readiness', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const now = new Date();
+  const releases = await prisma.projectRelease.findMany({
+    where: { projectId },
+    select: { id: true, name: true, version: true, status: true, targetDate: true, releasedAt: true, updatedAt: true },
+    orderBy: [{ targetDate: 'asc' }, { version: 'asc' }],
+  });
+  const active = releases.filter((release) => release.status === 'IN_PROGRESS' || release.status === 'PLANNED');
+  const overdue = active.filter((release) => release.targetDate !== null && release.targetDate < now);
+  const upcoming = active.filter((release) => release.targetDate !== null && release.targetDate >= now);
+  const undated = active.filter((release) => release.targetDate === null);
+  const stale = active.filter((release) => now.getTime() - release.updatedAt.getTime() >= 14 * 864e5);
+  res.json({
+    summary: { total: releases.length, released: releases.filter((r) => r.status === 'RELEASED').length,
+      cancelled: releases.filter((r) => r.status === 'CANCELLED').length, active: active.length,
+      overdue: overdue.length, upcoming: upcoming.length, undated: undated.length, stale: stale.length },
+    overdue, upcoming, undated, stale,
+  });
+}));
