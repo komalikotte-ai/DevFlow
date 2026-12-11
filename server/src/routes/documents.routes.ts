@@ -41,3 +41,23 @@ documentsRouter.delete('/documents/:id', requireAuth, asyncHandler(async (req, r
   emitToProject(document.projectId, 'task:changed', { action: 'document-deleted' });
   res.status(204).end();
 }));
+
+/** Highlight project documents that may need review due to age or missing content. */
+documentsRouter.get('/projects/:projectId/documents/freshness', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const now = new Date();
+  const documents = await prisma.projectDocument.findMany({
+    where: { projectId }, include: { author: { select: { id: true, name: true } } },
+    orderBy: { updatedAt: 'asc' },
+  });
+  const items = documents.map((document) => {
+    const ageDays = Math.floor((now.getTime() - document.updatedAt.getTime()) / 864e5);
+    return { id: document.id, title: document.title, author: document.author,
+      updatedAt: document.updatedAt, ageDays, contentLength: document.content.length,
+      empty: document.content.trim().length === 0, freshness: ageDays >= 90 ? 'STALE' : ageDays >= 30 ? 'REVIEW' : 'CURRENT' };
+  });
+  res.json({ summary: { total: items.length, stale: items.filter((item) => item.freshness === 'STALE').length,
+    needsReview: items.filter((item) => item.freshness === 'REVIEW').length,
+    empty: items.filter((item) => item.empty).length }, documents: items });
+}));
