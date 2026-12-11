@@ -75,3 +75,16 @@ notificationsRouter.get('/summary', validate(activitySummaryQuery, 'query'), asy
     read: recent.filter((item) => item.read).length, unreadInWindow: recent.filter((item) => !item.read).length,
     byType: [...byType.values()].sort((a, b) => b.total - a.total) });
 }));
+
+const bulkReadSchema = z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(100) }).refine(
+  (value) => new Set(value.ids).size === value.ids.length, { message: 'Notification IDs must be unique' },
+);
+/** Mark only the current user's selected notifications as read. */
+notificationsRouter.post('/read-selected', validate(bulkReadSchema), asyncHandler(async (req, res) => {
+  const { ids } = bulkReadSchema.parse(req.body);
+  const result = await prisma.notification.updateMany({
+    where: { id: { in: ids }, userId: req.user!.id, read: false },
+    data: { read: true },
+  });
+  res.json({ requested: ids.length, updated: result.count, notUpdated: ids.length - result.count });
+}));
