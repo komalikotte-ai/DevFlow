@@ -67,6 +67,7 @@ model User {
   timeEntries TimeEntry[]
   createdGoals ProjectGoal[] @relation("GoalCreator")
   authoredRetrospectives SprintRetrospective[] @relation("RetrospectiveAuthor")
+  authoredDocuments ProjectDocument[] @relation("DocumentAuthor")
   taskAttachments TaskAttachment[] @relation("AttachmentUploader")
 }
 
@@ -90,6 +91,7 @@ model Project {
   milestones    ProjectMilestone[]
   goals         ProjectGoal[]
   releases      ProjectRelease[]
+  documents     ProjectDocument[]
   activityEvents ActivityEvent[]
 }
 
@@ -422,4 +424,19 @@ model TaskAttachment {
   task         Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
   uploadedBy   User     @relation("AttachmentUploader", fields: [uploadedById], references: [id], onDelete: Cascade)
   @@index([taskId, createdAt])
+}
+
+
+model ProjectDocument {
+  id          String   @id @default(cuid())
+  projectId   String
+  authorId    String
+  title       String
+  content     String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author      User     @relation("DocumentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  @@unique([projectId, title])
+  @@index([projectId, updatedAt])
 }
