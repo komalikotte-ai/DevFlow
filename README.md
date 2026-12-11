@@ -189,3 +189,7 @@ Maintainers can clone a project's reusable structure into a new project with a f
 
 ## Project archive and restore
 Maintainers can archive inactive projects without deleting their data. Archived projects are hidden from the default project list and can be shown with the Show archived filter. Restoring a project makes it visible in the active list again. Archiving is an organizational state and does not delete or lock project data.
+
+
+## Personal dashboard layout
+Each user can choose which dashboard widgets are visible. Preferences are stored per account and restored on the next visit. The dashboard provides a Show all reset action; hiding a widget never changes or deletes the underlying project data.
