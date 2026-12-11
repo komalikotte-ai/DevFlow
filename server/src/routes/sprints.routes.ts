@@ -94,3 +94,44 @@ sprintsRouter.get('/sprints/:id/burndown', requireAuth, asyncHandler(async (req,
   }
   res.json({ sprint: { id: sprint.id, name: sprint.name, startDate: sprint.startDate, endDate: sprint.endDate }, totalScope, days });
 }));
+
+/** Compare committed sprint scope with completed work and expose estimation gaps. */
+sprintsRouter.get('/sprints/:id/commitment', requireAuth, asyncHandler(async (req, res) => {
+  const sprint = await prisma.sprint.findUnique({ where: { id: req.params.id } });
+  if (!sprint) throw new HttpError(404, 'Sprint not found');
+  await assertProjectRole(sprint.projectId, req.user!.id);
+  const tasks = await prisma.task.findMany({
+    where: { sprintId: sprint.id },
+    select: { id: true, number: true, title: true, status: true, points: true, assigneeId: true },
+    orderBy: { number: 'asc' },
+  });
+  const committedPoints = tasks.reduce((sum, task) => sum + (task.points ?? 0), 0);
+  const completedTasks = tasks.filter((task) => task.status === 'DONE');
+  const completedPoints = completedTasks.reduce((sum, task) => sum + (task.points ?? 0), 0);
+  const unestimated = tasks.filter((task) => task.points === null);
+  const unassigned = tasks.filter((task) => !task.assigneeId && task.status !== 'DONE');
+  const activeTasks = tasks.filter((task) => task.status !== 'DONE');
+  const capacity = sprint.capacityPoints;
+  res.json({
+    sprint: { id: sprint.id, name: sprint.name, status: sprint.status, startDate: sprint.startDate, endDate: sprint.endDate },
+    scope: {
+      totalTasks: tasks.length,
+      completedTasks: completedTasks.length,
+      activeTasks: activeTasks.length,
+      committedPoints,
+      completedPoints,
+      remainingPoints: Math.max(0, committedPoints - completedPoints),
+      completionPercent: committedPoints ? Math.round(completedPoints / committedPoints * 100) : null,
+      unestimatedCount: unestimated.length,
+      unassignedCount: unassigned.length,
+    },
+    capacity: {
+      points: capacity,
+      usedPercent: capacity ? Math.round(committedPoints / capacity * 100) : null,
+      remainingPoints: capacity === null ? null : capacity - committedPoints,
+      overCapacity: capacity !== null && committedPoints > capacity,
+    },
+    unestimatedTasks: unestimated.map(({ id, number, title }) => ({ id, number, title })),
+    unassignedTasks: unassigned.map(({ id, number, title }) => ({ id, number, title })),
+  });
+}));
