@@ -70,6 +70,7 @@ model User {
   authoredDocuments ProjectDocument[] @relation("DocumentAuthor")
   reportedRisks ProjectRisk[] @relation("RiskReporter")
   taskAttachments TaskAttachment[] @relation("AttachmentUploader")
+  projectAnnouncements ProjectAnnouncement[] @relation("AnnouncementAuthor")
 }
 
 model Project {
@@ -95,6 +96,7 @@ model Project {
   documents     ProjectDocument[]
   risks         ProjectRisk[]
   slaPolicy     ProjectSlaPolicy?
+  announcements ProjectAnnouncement[]
   activityEvents ActivityEvent[]
 }
 
@@ -501,4 +503,20 @@ model TaskChecklistItem {
   updatedAt DateTime @updatedAt
   task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
   @@index([taskId, position])
+}
+
+
+model ProjectAnnouncement {
+  id        String   @id @default(cuid())
+  projectId String
+  authorId  String
+  title     String
+  body      String
+  pinned    Boolean  @default(false)
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author    User     @relation("AnnouncementAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  @@index([projectId, pinned, createdAt])
 }

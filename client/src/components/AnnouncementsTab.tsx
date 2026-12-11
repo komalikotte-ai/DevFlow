@@ -1,0 +1,15 @@
+import { useEffect,useState,type FormEvent } from 'react';
+import { Megaphone,Pin,Trash2 } from 'lucide-react';
+import { api,errorMessage } from '../api/client';
+import { Empty,ErrorBox,timeAgo } from './ui';
+type Announcement={id:string;title:string;body:string;pinned:boolean;expiresAt:string|null;createdAt:string;author:{name:string}};
+export default function AnnouncementsTab({projectId,canManage}:{projectId:string;canManage:boolean}){
+ const [items,setItems]=useState<Announcement[]>([]),[form,setForm]=useState({title:'',body:'',expiresAt:''}),[error,setError]=useState('');
+ const load=async()=>{try{setItems((await api.get(`/projects/${projectId}/announcements`)).data.announcements);}catch(e){setError(errorMessage(e));}};
+ useEffect(()=>{void load();},[projectId]);
+ const create=async(e:FormEvent)=>{e.preventDefault();try{await api.post(`/projects/${projectId}/announcements`,{...form,expiresAt:form.expiresAt||null});setForm({title:'',body:'',expiresAt:''});await load();}catch(e){setError(errorMessage(e));}};
+ const patch=async(item:Announcement,data:Record<string,unknown>)=>{try{await api.patch(`/announcements/${item.id}`,data);await load();}catch(e){setError(errorMessage(e));}};
+ const remove=async(item:Announcement)=>{try{await api.delete(`/announcements/${item.id}`);await load();}catch(e){setError(errorMessage(e));}};
+ return <div className="space-y-4"><ErrorBox message={error}/>{canManage&&<form onSubmit={create} className="card grid gap-3"><h2 className="font-semibold">Publish announcement</h2><input className="input" placeholder="Announcement title" required maxLength={160} value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/><textarea className="input min-h-24" placeholder="Share a project update…" required maxLength={5000} value={form.body} onChange={e=>setForm({...form,body:e.target.value})}/><label className="text-sm">Optional expiry <input type="date" className="input mt-1" value={form.expiresAt} onChange={e=>setForm({...form,expiresAt:e.target.value})}/></label><button className="btn">Publish</button></form>}
+ {items.length===0?<Empty>No active announcements.</Empty>:items.map(item=><article key={item.id} className="card space-y-2"><div className="flex items-start gap-2"><Megaphone size={18} className="mt-1 text-brand-600"/><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h3 className="font-semibold">{item.title}</h3>{item.pinned&&<Pin size={14} className="text-amber-600"/>}</div><p className="text-xs text-slate-500">{item.author.name} · {timeAgo(item.createdAt)}{item.expiresAt? ` · Expires ${new Date(item.expiresAt).toLocaleDateString()}`:''}</p></div>{canManage&&<div className="flex gap-2"><button title={item.pinned?'Unpin':'Pin'} onClick={()=>patch(item,{pinned:!item.pinned})}><Pin size={15}/></button><button aria-label="Delete announcement" onClick={()=>remove(item)} className="text-red-600"><Trash2 size={15}/></button></div>}</div><p className="whitespace-pre-wrap text-sm text-slate-700">{item.body}</p></article>)}</div>;
+}
