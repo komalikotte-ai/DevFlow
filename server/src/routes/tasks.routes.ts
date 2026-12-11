@@ -356,3 +356,30 @@ tasksRouter.get('/projects/:projectId/tasks/due-risk', requireAuth, validate(due
     overdue, dueSoon, undated,
   });
 }));
+
+/** Identify blocked tasks and the unresolved dependencies causing downstream delays. */
+tasksRouter.get('/projects/:projectId/tasks/blocker-impact', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const dependencies = await prisma.taskDependency.findMany({
+    where: { task: { projectId } },
+    include: {
+      task: { select: { id: true, number: true, title: true, status: true, priority: true, assigneeId: true } },
+      dependsOn: { select: { id: true, number: true, title: true, status: true, priority: true } },
+    },
+  });
+  const blocked = new Map<string, { task: typeof dependencies[number]['task']; blockers: typeof dependencies[number]['dependsOn'][] }>();
+  const impact = new Map<string, { blocker: typeof dependencies[number]['dependsOn']; blockedTaskCount: number; blockedTasks: number[] }>();
+  for (const edge of dependencies) {
+    if (edge.task.status === 'DONE' || edge.dependsOn.status === 'DONE') continue;
+    const item = blocked.get(edge.task.id) ?? { task: edge.task, blockers: [] };
+    item.blockers.push(edge.dependsOn); blocked.set(edge.task.id, item);
+    const blocker = impact.get(edge.dependsOn.id) ?? { blocker: edge.dependsOn, blockedTaskCount: 0, blockedTasks: [] };
+    blocker.blockedTaskCount += 1; blocker.blockedTasks.push(edge.task.number); impact.set(edge.dependsOn.id, blocker);
+  }
+  const blockedTasks = [...blocked.values()].map((item) => ({ ...item, blockerCount: item.blockers.length }));
+  const topBlockers = [...impact.values()].sort((a, b) => b.blockedTaskCount - a.blockedTaskCount);
+  res.json({ summary: { dependencyEdges: dependencies.length, blockedTasks: blockedTasks.length,
+    unresolvedBlockers: topBlockers.length, highestImpact: topBlockers[0]?.blockedTaskCount ?? 0 },
+    blockedTasks, topBlockers });
+}));
