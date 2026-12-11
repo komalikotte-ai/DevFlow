@@ -41,3 +41,33 @@ milestonesRouter.delete('/milestones/:id', requireAuth, asyncHandler(async (req,
   await prisma.projectMilestone.delete({ where: { id: current.id } });
   res.status(204).end();
 }));
+
+/** Delivery report separates completed, overdue and upcoming milestones. */
+milestonesRouter.get('/projects/:projectId/milestones/report', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const now = new Date();
+  const milestones = await prisma.projectMilestone.findMany({
+    where: { projectId },
+    select: { id: true, name: true, targetDate: true, status: true, createdAt: true, updatedAt: true },
+    orderBy: [{ targetDate: 'asc' }, { name: 'asc' }],
+  });
+  const completed = milestones.filter((item) => item.status === 'COMPLETED');
+  const overdue = milestones.filter((item) => item.status !== 'COMPLETED' && item.targetDate && item.targetDate < now);
+  const upcoming = milestones.filter((item) => item.status !== 'COMPLETED' && item.targetDate && item.targetDate >= now);
+  const undated = milestones.filter((item) => !item.targetDate);
+  const daysToTarget = (date: Date) => Math.ceil((date.getTime() - now.getTime()) / 864e5);
+  res.json({
+    summary: {
+      total: milestones.length,
+      completed: completed.length,
+      overdue: overdue.length,
+      upcoming: upcoming.length,
+      undated: undated.length,
+      completionPercent: milestones.length ? Math.round(completed.length / milestones.length * 100) : 0,
+    },
+    overdue: overdue.map((item) => ({ ...item, daysOverdue: Math.abs(daysToTarget(item.targetDate!)) })),
+    upcoming: upcoming.map((item) => ({ ...item, daysRemaining: daysToTarget(item.targetDate!) })),
+    undated,
+  });
+}));
