@@ -65,6 +65,7 @@ model User {
   notificationPreference NotificationPreference?
   savedTaskViews SavedTaskView[]
   timeEntries TimeEntry[]
+  createdGoals ProjectGoal[] @relation("GoalCreator")
 }
 
 model Project {
@@ -85,6 +86,7 @@ model Project {
   taskTemplates TaskTemplate[]
   savedTaskViews SavedTaskView[]
   milestones    ProjectMilestone[]
+  goals         ProjectGoal[]
   activityEvents ActivityEvent[]
 }
 
@@ -338,4 +340,30 @@ model TimeEntry {
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([taskId, startedAt])
   @@index([userId, startedAt])
+}
+
+
+enum GoalStatus {
+  NOT_STARTED
+  ON_TRACK
+  AT_RISK
+  COMPLETED
+}
+
+model ProjectGoal {
+  id          String     @id @default(cuid())
+  projectId   String
+  createdById String
+  title       String
+  description String     @default("")
+  targetValue Float?
+  currentValue Float?
+  unit        String     @default("")
+  status      GoalStatus @default(NOT_STARTED)
+  dueDate     DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy   User       @relation("GoalCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  @@index([projectId, status, dueDate])
 }
