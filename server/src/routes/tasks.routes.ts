@@ -30,6 +30,10 @@ const createSchema = z.object({
 const updateSchema = createSchema.partial();
 const commentSchema = z.object({ body: z.string().trim().min(1).max(2000) });
 const dependencySchema = z.object({ dependsOnTaskId: z.string().min(1).max(64) });
+const bulkUpdateSchema = z.object({
+  taskIds: z.array(z.string().min(1).max(64)).min(1).max(50),
+  status: status.optional(), priority: priority.optional(), assigneeId: z.string().nullable().optional(), sprintId: z.string().nullable().optional(),
+}).refine((value) => ['status', 'priority', 'assigneeId', 'sprintId'].some((key) => key in value), 'At least one field to update is required');
 export const taskListQuerySchema = z.object({
   status: status.optional(),
   sprintId: z.string().optional(),
@@ -169,6 +173,33 @@ tasksRouter.delete('/tasks/:id/dependencies/:dependencyId', requireAuth, asyncHa
   await prisma.taskDependency.delete({ where: { id: dependency.id } });
   emitToProject(task.projectId, 'task:changed', { taskId: task.id, action: 'dependency-removed' });
   res.status(204).end();
+}));
+
+
+tasksRouter.patch('/projects/:projectId/tasks/bulk', requireAuth, validate(bulkUpdateSchema), asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id, 'DEVELOPER');
+  const { taskIds, ...changes } = req.body as z.infer<typeof bulkUpdateSchema>;
+  const uniqueIds = [...new Set(taskIds)];
+  if (uniqueIds.length !== taskIds.length) throw new HttpError(400, 'Duplicate task IDs are not allowed');
+  await validateRefs(projectId, changes.assigneeId, changes.sprintId);
+  const existing = await prisma.task.findMany({ where: { id: { in: uniqueIds }, projectId } });
+  if (existing.length !== uniqueIds.length) throw new HttpError(404, 'One or more tasks were not found in this project');
+  const updated = await prisma.$transaction(async (tx) => {
+    const results = [];
+    for (const task of existing) {
+      const data: any = { ...changes };
+      if (changes.status && changes.status !== task.status) data.completedAt = changes.status === 'DONE' ? new Date() : null;
+      const next = await tx.task.update({ where: { id: task.id }, data, include: taskInclude });
+      if (changes.status && changes.status !== task.status) {
+        await tx.taskStatusChange.create({ data: { taskId: task.id, status: changes.status } });
+      }
+      results.push(next);
+    }
+    return results;
+  });
+  emitToProject(projectId, 'task:changed', { action: 'bulk-updated', taskIds: uniqueIds });
+  res.json({ updated: updated.length, tasks: updated });
 }));
 
 tasksRouter.patch('/tasks/:id', requireAuth, validate(updateSchema), asyncHandler(async (req, res) => {
