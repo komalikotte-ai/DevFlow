@@ -61,3 +61,23 @@ taskTemplatesRouter.post('/projects/:projectId/tasks/from-template/:templateId',
   emitToProject(projectId, 'task:changed', { taskId: task.id, action: 'created-from-template' });
   res.status(201).json({ task });
 }));
+
+const duplicateSchema = z.object({ name: z.string().trim().min(2).max(80) });
+
+taskTemplatesRouter.post('/task-templates/:id/duplicate', requireAuth, validate(duplicateSchema), asyncHandler(async (req, res) => {
+  const source = await prisma.taskTemplate.findUnique({ where: { id: req.params.id } });
+  if (!source) throw new HttpError(404, 'Task template not found');
+  await assertProjectRole(source.projectId, req.user!.id, 'MAINTAINER');
+  const duplicate = await prisma.taskTemplate.create({
+    data: {
+      projectId: source.projectId,
+      createdById: req.user!.id,
+      name: req.body.name,
+      description: source.description,
+      priority: source.priority,
+      points: source.points,
+      labels: source.labels,
+    },
+  });
+  res.status(201).json({ template: duplicate });
+}));
