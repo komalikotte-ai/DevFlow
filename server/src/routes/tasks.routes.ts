@@ -212,7 +212,7 @@ tasksRouter.patch('/tasks/:id', requireAuth, validate(updateSchema), asyncHandle
   }
   const task = await prisma.task.update({ where: { id: existing.id }, data, include: taskInclude });
   if (req.body.sprintId !== undefined && req.body.sprintId !== existing.sprintId) {
-    const scopeChanges = [];
+    const scopeChanges: Promise<unknown>[] = [];
     if (existing.sprintId) scopeChanges.push(prisma.sprintScopeChange.create({ data: { sprintId: existing.sprintId, actorId: req.user!.id, taskNumber: existing.number, taskTitle: existing.title, changeType: 'REMOVED' } }));
     if (task.sprintId) scopeChanges.push(prisma.sprintScopeChange.create({ data: { sprintId: task.sprintId, actorId: req.user!.id, taskNumber: task.number, taskTitle: task.title, changeType: 'ADDED' } }));
     await Promise.all(scopeChanges);
