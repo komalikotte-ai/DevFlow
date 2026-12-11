@@ -23,6 +23,7 @@ import { savedTaskViewsRouter } from './routes/savedTaskViews.routes';
 import { calendarRouter } from './routes/calendar.routes';
 import { timeEntriesRouter } from './routes/timeEntries.routes';
 import { goalsRouter } from './routes/goals.routes';
+import { releasesRouter } from './routes/releases.routes';
 
 export function createApp() {
   const app = express();
@@ -49,6 +50,7 @@ export function createApp() {
   app.use('/api', calendarRouter);
   app.use('/api', timeEntriesRouter);
   app.use('/api', goalsRouter);
+  app.use('/api', releasesRouter);
   app.use('/api', taskWatchersRouter);
   app.use('/api', tasksRouter);
   app.use('/api', sprintsRouter);
