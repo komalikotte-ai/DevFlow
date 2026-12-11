@@ -23,6 +23,7 @@ import AnnouncementsTab from '../components/AnnouncementsTab';
 import DecisionsTab from '../components/DecisionsTab';
 import AvailabilityTab from '../components/AvailabilityTab';
 import LabelsTab from '../components/LabelsTab';
+import CloneProjectButton from '../components/CloneProjectButton';
 import type { Project, Sprint, Task } from '../types';
 
 const TABS = ['Board', 'Sprints', 'Milestones', 'Calendar', 'Goals', 'Releases', 'Retrospectives', 'Workload', 'Docs', 'Risks', 'SLA', 'Exports', 'Announcements', 'Decisions', 'Availability', 'Labels', 'Activity', 'GitHub', 'Team'] as const;
@@ -64,7 +65,7 @@ export default function ProjectDetail() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="flex items-center gap-3"><span className="rounded bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">{project.key}</span><h1 className="text-2xl font-bold">{project.name}</h1></div>
+        <div className="flex flex-wrap items-center gap-3"><span className="rounded bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">{project.key}</span><h1 className="text-2xl font-bold">{project.name}</h1><div className="ml-auto">{canManage && <CloneProjectButton projectId={id} onCloned={(newId)=>window.location.assign('/projects/'+newId)} />}</div></div>
         {project.description && <p className="mt-1 text-sm text-slate-600">{project.description}</p>}
       </div>
       <div className="flex gap-1 border-b border-slate-200">

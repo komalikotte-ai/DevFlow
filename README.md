@@ -181,3 +181,7 @@ Project members can record their own time off, limited availability, and focus p
 
 ## Shared project labels
 Maintainers can define a project label catalog with color and description. The catalog reports current task usage counts and provides a consistent naming reference alongside the existing flexible task-label field.
+
+
+## Project cloning
+Maintainers can clone a project's reusable structure into a new project with a fresh key. The clone includes sprints, tasks (reset to TODO and unassigned), task templates, goals, milestones, releases, and shared labels. Membership, GitHub credentials/webhook secrets, task history, and activity are intentionally not copied.
