@@ -54,3 +54,31 @@ calendarRouter.get('/projects/:projectId/calendar', requireAuth, validate(queryS
   ].sort((a, b) => new Date(a.date!).getTime() - new Date(b.date!).getTime());
   res.json({ events, total: events.length });
 }));
+
+const scheduleSummaryQuery = z.object({ from: z.coerce.date(), days: z.coerce.number().int().min(1).max(90).default(30) });
+/** Count calendar events per day so teams can spot schedule-heavy periods. */
+calendarRouter.get('/projects/:projectId/calendar/summary', requireAuth, validate(scheduleSummaryQuery, 'query'), asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const { from, days } = scheduleSummaryQuery.parse(req.query);
+  const start = new Date(from); start.setUTCHours(0, 0, 0, 0);
+  const end = new Date(start); end.setUTCDate(end.getUTCDate() + days);
+  const [tasks, milestones, sprints, releases] = await Promise.all([
+    prisma.task.findMany({ where: { projectId, dueDate: { gte: start, lt: end } }, select: { dueDate: true, status: true } }),
+    prisma.projectMilestone.findMany({ where: { projectId, targetDate: { gte: start, lt: end } }, select: { targetDate: true, status: true } }),
+    prisma.sprint.findMany({ where: { projectId, OR: [{ startDate: { gte: start, lt: end } }, { endDate: { gte: start, lt: end } }] }, select: { startDate: true, endDate: true } }),
+    prisma.projectRelease.findMany({ where: { projectId, OR: [{ targetDate: { gte: start, lt: end } }, { releasedAt: { gte: start, lt: end } }] }, select: { targetDate: true, releasedAt: true } }),
+  ]);
+  const counts = new Map<string, { date: string; tasks: number; milestones: number; sprintBoundaries: number; releases: number }>();
+  const get = (date: Date) => {
+    const key = date.toISOString().slice(0, 10);
+    const value = counts.get(key) ?? { date: key, tasks: 0, milestones: 0, sprintBoundaries: 0, releases: 0 };
+    counts.set(key, value); return value;
+  };
+  tasks.forEach((item) => { if (item.dueDate) get(item.dueDate).tasks += 1; });
+  milestones.forEach((item) => { if (item.targetDate) get(item.targetDate).milestones += 1; });
+  sprints.forEach((item) => { get(item.startDate).sprintBoundaries += 1; get(item.endDate).sprintBoundaries += 1; });
+  releases.forEach((item) => { if (item.targetDate) get(item.targetDate).releases += 1; if (item.releasedAt) get(item.releasedAt).releases += 1; });
+  const series = [...counts.values()].sort((a, b) => a.date.localeCompare(b.date));
+  res.json({ range: { from: start, days }, eventCount: series.reduce((sum, day) => sum + day.tasks + day.milestones + day.sprintBoundaries + day.releases, 0), daysWithEvents: series.length, series });
+}));
