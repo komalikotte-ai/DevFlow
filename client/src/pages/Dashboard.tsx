@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, FolderKanban, GitPullRequest } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FolderKanban, GitPullRequest, Settings2 } from 'lucide-react';
 import { api, errorMessage } from '../api/client';
 import { Empty, ErrorBox, PriorityBadge, ProgressBar, StatusBadge, timeAgo } from '../components/ui';
 import { STATUSES, type Commit, type Priority, type TaskStatus } from '../types';
@@ -34,8 +34,10 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Dashboard</h1>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="flex items-center justify-between"><h1 className="text-2xl font-bold">Dashboard</h1><button className="btn-ghost inline-flex items-center gap-2" onClick={()=>setCustomizing(!customizing)}><Settings2 size={16}/> Customize</button></div>
+      {preferenceMessage && <p role="status" className="text-sm text-emerald-700">{preferenceMessage}</p>}
+      {customizing && <section className="card space-y-3"><h2 className="font-semibold">Choose dashboard widgets</h2><div className="grid gap-2 sm:grid-cols-2">{widgetOptions.map(option=><label key={option.key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={visibleWidgets.includes(option.key)} onChange={()=>toggleWidget(option.key)}/>{option.label}</label>)}</div><div className="flex gap-2"><button className="btn" disabled={savingPreferences} onClick={savePreferences}>{savingPreferences?'Saving…':'Save layout'}</button><button className="btn-ghost" onClick={()=>setVisibleWidgets(widgetOptions.map(o=>o.key))}>Show all</button></div></section>}
+      {visibleWidgets.includes('stats') && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat icon={<FolderKanban />} label="Projects" value={data.stats.projects} />
         <Stat icon={<CheckCircle2 />} label="Total tasks" value={data.stats.totalTasks} tone="text-emerald-600" />
         <Stat icon={<GitPullRequest />} label="Open pull requests" value={data.stats.openPulls} tone="text-violet-600" />
@@ -43,7 +45,7 @@ export default function Dashboard() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <section className="card lg:col-span-2">
+        {visibleWidgets.includes('velocity') && <section className="card lg:col-span-2">
           <h2 className="mb-4 font-semibold">Team velocity – tasks completed (last 7 days)</h2>
           <div className="flex h-40 items-end gap-3">
             {data.velocity.map((v) => (
