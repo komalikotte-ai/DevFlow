@@ -95,7 +95,7 @@ export default function Projects() {
           <input id="project-search" className="input min-w-0 flex-1" placeholder="Search projects by name or key" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} />
           <button className="btn" type="submit" aria-label="Search projects"><Search size={16} /> Search</button>
         </form>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-3">\n          <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={includeArchived} onChange={(event) => { setIncludeArchived(event.target.checked); setPage(1); }} /> Show archived</label>
           <label className="sr-only" htmlFor="project-sort">Sort projects</label>
           <select id="project-sort" className="input" value={sort} onChange={(event) => { setSort(event.target.value as typeof sort); setPage(1); }}>
             <option value="createdAt">Date created</option>
