@@ -263,3 +263,52 @@ tasksRouter.post('/tasks/:id/comments', requireAuth, validate(commentSchema), as
   emitToProject(task.projectId, 'task:changed', { taskId: task.id, action: 'commented' });
   res.status(201).json({ comment });
 }));
+
+const agingQuery = z.object({
+  olderThanDays: z.coerce.number().int().min(1).max(365).default(7),
+  includeCompleted: z.enum(['true', 'false']).default('false'),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+/** Find long-running work and group it into useful aging bands. */
+tasksRouter.get('/projects/:projectId/tasks/aging', requireAuth, validate(agingQuery, 'query'), asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const query = agingQuery.parse(req.query);
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - query.olderThanDays * 864e5);
+  const tasks = await prisma.task.findMany({
+    where: {
+      projectId,
+      createdAt: { lte: cutoff },
+      status: query.includeCompleted === 'true' ? undefined : { not: 'DONE' },
+    },
+    select: {
+      id: true, number: true, title: true, status: true, priority: true,
+      createdAt: true, updatedAt: true, dueDate: true,
+      assignee: { select: { id: true, name: true } },
+    },
+    orderBy: [{ createdAt: 'asc' }, { priority: 'desc' }],
+    take: query.limit,
+  });
+  const items = tasks.map((task) => {
+    const ageDays = Math.floor((now.getTime() - task.createdAt.getTime()) / 864e5);
+    return { ...task, ageDays, agingBand: ageDays >= 30 ? '30_PLUS' : ageDays >= 14 ? '14_TO_29' : '7_TO_13', overdue: !!task.dueDate && task.dueDate < now && task.status !== 'DONE' };
+  });
+  res.json({
+    cutoff,
+    returned: items.length,
+    hasMore: items.length === query.limit,
+    summary: {
+      overdue: items.filter((task) => task.overdue).length,
+      unassigned: items.filter((task) => !task.assignee).length,
+      critical: items.filter((task) => task.priority === 'CRITICAL').length,
+      bands: {
+        '7_TO_13': items.filter((task) => task.agingBand === '7_TO_13').length,
+        '14_TO_29': items.filter((task) => task.agingBand === '14_TO_29').length,
+        '30_PLUS': items.filter((task) => task.agingBand === '30_PLUS').length,
+      },
+    },
+    tasks: items,
+  });
+}));
