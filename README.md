@@ -145,3 +145,7 @@ The Docs tab provides lightweight project pages for onboarding notes, architectu
 
 ## Project risk register
 Track project risks with likelihood, impact, mitigation notes, review dates, and lifecycle state. Project members can read the register; developers can report risks, while reporters and maintainers can update or close them.
+
+
+## Project response-time policies
+Maintainers can configure response targets in hours for critical, high, medium, and low priority tasks. The SLA overview compares open task age against the matching target and flags breached items. This is an age-based operational indicator, not an external uptime or contractual SLA guarantee.
