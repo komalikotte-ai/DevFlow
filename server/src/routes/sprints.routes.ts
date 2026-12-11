@@ -179,3 +179,27 @@ sprintsRouter.get('/sprints/:id/commitment', requireAuth, asyncHandler(async (re
     unassignedTasks: unassigned.map(({ id, number, title }) => ({ id, number, title })),
   });
 }));
+
+/** Detect overlapping planned and active sprint windows before teams commit to a schedule. */
+sprintsRouter.get('/projects/:projectId/sprints/schedule-audit', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const sprints = await prisma.sprint.findMany({
+    where: { projectId, status: { in: ['PLANNED', 'ACTIVE'] } },
+    select: { id: true, name: true, status: true, startDate: true, endDate: true },
+    orderBy: [{ startDate: 'asc' }, { endDate: 'asc' }],
+  });
+  const conflicts: Array<{ first: typeof sprints[number]; second: typeof sprints[number]; overlapStart: Date; overlapEnd: Date; overlapDays: number }> = [];
+  for (let i = 0; i < sprints.length; i += 1) {
+    for (let j = i + 1; j < sprints.length; j += 1) {
+      const first = sprints[i], second = sprints[j];
+      const overlapStart = first.startDate > second.startDate ? first.startDate : second.startDate;
+      const overlapEnd = first.endDate < second.endDate ? first.endDate : second.endDate;
+      if (overlapStart <= overlapEnd) {
+        conflicts.push({ first, second, overlapStart, overlapEnd,
+          overlapDays: Math.floor((overlapEnd.getTime() - overlapStart.getTime()) / 864e5) + 1 });
+      }
+    }
+  }
+  res.json({ checked: sprints.length, conflictCount: conflicts.length, conflicts });
+}));
