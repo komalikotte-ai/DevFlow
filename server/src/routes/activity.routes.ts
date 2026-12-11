@@ -48,3 +48,48 @@ activityRouter.get('/projects/:projectId/activity/summary', requireAuth, asyncHa
     topActions: byAction.map((item) => ({ action: item.action, count: item._count._all })),
   });
 }));
+
+const contributorQuery = z.object({
+  days: z.coerce.number().int().min(7).max(90).default(30),
+  limit: z.coerce.number().int().min(1).max(20).default(10),
+});
+
+/** Summarize meaningful project participation without exposing other projects. */
+activityRouter.get('/projects/:projectId/activity/contributors', requireAuth, validate(contributorQuery, 'query'), asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const query = contributorQuery.parse(req.query);
+  const since = new Date(Date.now() - query.days * 864e5);
+  const [groups, eventCount, actionGroups] = await Promise.all([
+    prisma.activityEvent.groupBy({
+      by: ['actorId'],
+      where: { projectId, createdAt: { gte: since }, actorId: { not: null } },
+      _count: { _all: true },
+      orderBy: { _count: { actorId: 'desc' } },
+      take: query.limit,
+    }),
+    prisma.activityEvent.count({ where: { projectId, createdAt: { gte: since } } }),
+    prisma.activityEvent.groupBy({
+      by: ['action'],
+      where: { projectId, createdAt: { gte: since } },
+      _count: { _all: true },
+      orderBy: { _count: { action: 'desc' } },
+      take: 5,
+    }),
+  ]);
+  const users = await prisma.user.findMany({
+    where: { id: { in: groups.map((group) => group.actorId!).filter(Boolean) } },
+    select: { id: true, name: true },
+  });
+  const contributors = groups.map((group) => ({
+    userId: group.actorId,
+    name: users.find((user) => user.id === group.actorId)?.name ?? 'Former member',
+    events: group._count._all,
+  }));
+  res.json({
+    windowDays: query.days,
+    totalEvents: eventCount,
+    contributors,
+    topActions: actionGroups.map((group) => ({ action: group.action, events: group._count._all })),
+  });
+}));
