@@ -97,3 +97,7 @@ The Activity tab records task creation, updates, deletion, and comments with act
 
 ## Notification preferences
 Users can configure task updates, comments, assignments, code reviews, and GitHub activity independently from the Notifications page. Preferences are stored per user and applied at notification creation time. Read or update them through `GET /api/notifications/preferences` and `PATCH /api/notifications/preferences`.
+
+
+## Reusable task templates
+Project maintainers can create, edit, and delete reusable task templates. Templates preserve a task description, priority, point estimate, and normalized labels. Developers can instantiate a template into a new task; the server allocates its project task number transactionally and scopes templates to the selected project. API: `GET/POST /api/projects/:projectId/task-templates`, `PATCH/DELETE /api/task-templates/:id`, and `POST /api/projects/:projectId/tasks/from-template/:templateId`.
