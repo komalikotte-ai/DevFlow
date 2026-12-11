@@ -38,6 +38,7 @@ import { approvalsRouter } from './routes/approvals.routes';
 import { sprintScopeRouter } from './routes/sprintScope.routes';
 import { availabilityRouter } from './routes/availability.routes';
 import { labelsRouter } from './routes/labels.routes';
+import { taskFlowRouter } from './routes/taskFlow.routes';
 import { taskAgingRouter } from './routes/taskAging.routes';
 
 export function createApp() {
@@ -80,6 +81,7 @@ export function createApp() {
   app.use('/api', sprintScopeRouter);
   app.use('/api', availabilityRouter);
   app.use('/api', labelsRouter);
+  app.use('/api', taskFlowRouter);
   app.use('/api', taskAgingRouter);
   app.use('/api', taskWatchersRouter);
   app.use('/api', tasksRouter);
