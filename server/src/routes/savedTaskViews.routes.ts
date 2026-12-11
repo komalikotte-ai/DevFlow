@@ -37,3 +37,14 @@ savedTaskViewsRouter.delete('/saved-views/:id', requireAuth, asyncHandler(async 
   await prisma.savedTaskView.delete({ where: { id: view.id } });
   res.status(204).end();
 }));
+
+const updateSavedViewSchema = z.object({
+  name: z.string().trim().min(2).max(50).optional(),
+  filters: filtersSchema.optional(),
+}).refine((value) => Object.keys(value).length > 0, { message: 'Provide a name or filters to update' });
+savedTaskViewsRouter.patch('/saved-views/:id', requireAuth, validate(updateSavedViewSchema), asyncHandler(async (req, res) => {
+  const view = await prisma.savedTaskView.findUnique({ where: { id: req.params.id } });
+  if (!view || view.userId !== req.user!.id) throw new HttpError(404, 'Saved view not found');
+  const updated = await prisma.savedTaskView.update({ where: { id: view.id }, data: req.body });
+  res.json({ view: updated });
+}));
