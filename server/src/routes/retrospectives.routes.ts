@@ -49,3 +49,29 @@ retrospectivesRouter.get('/projects/:projectId/retrospectives', requireAuth, asy
     withActionItems: retrospectives.filter((item) => item.actionItems.trim().length > 0).length,
     retrospectives });
 }));
+
+/** Measure retrospective coverage and identify completed sprints without learning notes. */
+retrospectivesRouter.get('/projects/:projectId/retrospectives/report', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const [completedSprints, retrospectives] = await Promise.all([
+    prisma.sprint.findMany({ where: { projectId, status: 'COMPLETED' },
+      select: { id: true, name: true, endDate: true }, orderBy: { endDate: 'desc' } }),
+    prisma.sprintRetrospective.findMany({ where: { sprint: { projectId } },
+      select: { sprintId: true, wentWell: true, toImprove: true, actionItems: true, updatedAt: true } }),
+  ]);
+  const bySprint = new Map(retrospectives.map((item) => [item.sprintId, item]));
+  const coverage = completedSprints.map((sprint) => {
+    const retrospective = bySprint.get(sprint.id);
+    const hasWentWell = !!retrospective?.wentWell.trim();
+    const hasImprovements = !!retrospective?.toImprove.trim();
+    const hasActions = !!retrospective?.actionItems.trim();
+    return { sprint, hasRetrospective: !!retrospective, hasWentWell, hasImprovements, hasActions,
+      complete: hasWentWell && hasImprovements && hasActions, updatedAt: retrospective?.updatedAt ?? null };
+  });
+  res.json({ summary: { completedSprints: completedSprints.length, withRetrospective: coverage.filter((item) => item.hasRetrospective).length,
+    missingRetrospective: coverage.filter((item) => !item.hasRetrospective).length,
+    complete: coverage.filter((item) => item.complete).length,
+    missingActionItems: coverage.filter((item) => item.hasRetrospective && !item.hasActions).length },
+    sprints: coverage });
+}));
