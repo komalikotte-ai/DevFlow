@@ -43,3 +43,48 @@ approvalsRouter.patch('/task-approvals/:id',requireAuth,validate(resolveSchema),
  emitToProject(current.task.projectId,'task:changed',{taskId:current.taskId,action:'approval-resolved'});
  res.json({approval});
 }));
+
+/** Give maintainers a project-wide view of pending and resolved approvals. */
+approvalsRouter.get('/projects/:projectId/approvals/report', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const approvals = await prisma.taskApproval.findMany({
+    where: { task: { projectId } },
+    include: {
+      task: { select: { id: true, number: true, title: true } },
+      requester: { select: { id: true, name: true } },
+      reviewer: { select: { id: true, name: true } },
+    },
+    orderBy: { requestedAt: 'desc' },
+    take: 200,
+  });
+  const now = new Date();
+  const pending = approvals.filter((item) => item.status === 'PENDING');
+  const resolved = approvals.filter((item) => item.status !== 'PENDING' && item.resolvedAt);
+  const averageResolutionHours = resolved.length
+    ? Math.round(resolved.reduce((sum, item) => sum + (item.resolvedAt!.getTime() - item.requestedAt.getTime()), 0) / resolved.length / 36e5 * 10) / 10
+    : null;
+  const byReviewer = new Map<string, { reviewer: { id: string; name: string }; pending: number; resolved: number }>();
+  for (const item of approvals) {
+    const entry = byReviewer.get(item.reviewerId) ?? { reviewer: item.reviewer, pending: 0, resolved: 0 };
+    if (item.status === 'PENDING') entry.pending += 1;
+    else entry.resolved += 1;
+    byReviewer.set(item.reviewerId, entry);
+  }
+  res.json({
+    summary: {
+      returned: approvals.length,
+      pending: pending.length,
+      approved: approvals.filter((item) => item.status === 'APPROVED').length,
+      rejected: approvals.filter((item) => item.status === 'REJECTED').length,
+      averageResolutionHours,
+      oldestPendingHours: pending.length ? Math.round(Math.max(...pending.map((item) => now.getTime() - item.requestedAt.getTime())) / 36e5 * 10) / 10 : null,
+    },
+    reviewers: [...byReviewer.values()].sort((a, b) => b.pending - a.pending),
+    pendingRequests: pending.map((item) => ({
+      id: item.id, task: item.task, requester: item.requester, reviewer: item.reviewer,
+      requestedAt: item.requestedAt,
+      ageHours: Math.round((now.getTime() - item.requestedAt.getTime()) / 36e5 * 10) / 10,
+    })),
+  });
+}));
