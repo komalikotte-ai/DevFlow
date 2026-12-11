@@ -57,7 +57,7 @@ export default function ProjectReportPanel({ title, endpoint, params, descriptio
         </div>
       </section>)}
       {!summary && metrics.length === 0 && collections.length === 0 && <Empty>No report data is available yet.</Empty>}
-      {data?.generatedAt && <p className="text-right text-xs text-slate-400">Generated {new Date(String(data.generatedAt)).toLocaleString()}</p>}
+      {Boolean(data?.generatedAt) && <p className="text-right text-xs text-slate-400">Generated {new Date(String(data.generatedAt)).toLocaleString()}</p>}
     </div>
   );
 }
