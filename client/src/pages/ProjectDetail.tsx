@@ -85,7 +85,7 @@ export default function ProjectDetail() {
       {tab === 'Exports' && <ExportsTab projectId={id} />}
       {tab === 'Announcements' && <AnnouncementsTab projectId={id} canManage={canManage} />}
       {tab === 'Decisions' && <DecisionsTab projectId={id} canEdit={canEdit} />}
-      {tab === 'Availability' && <AvailabilityTab projectId={id} canManage={canManage} />}
+      {tab === 'Availability' && <AvailabilityTab projectId={id} />}
       {tab === 'Activity' && <ActivityTab projectId={id} />}
       {tab === 'GitHub' && <GitHubTab project={project} canSync={canEdit} canManage={canManage} onChange={load} />}
       {tab === 'Team' && <TeamTab projectId={id} members={project.members ?? []} canManage={canManage} onChange={load} />}
