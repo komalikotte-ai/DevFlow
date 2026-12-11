@@ -109,3 +109,7 @@ Manual repository sync reads up to five pages of 100 commits and pull requests, 
 
 ## Saved task views
 Each user can save named Kanban views per project. Saved views are private to their creator, validated, and support board mode plus optional status, priority, assignee, label, and backlog criteria. API: `GET/POST /api/projects/:projectId/saved-views` and `DELETE /api/saved-views/:id`.
+
+
+## Project calendar
+The Calendar tab combines task due dates, project milestone targets, and sprint start/end dates into a single monthly schedule. The API supports optional `from`, `to`, and comma-separated `types` filters and enforces project membership.
