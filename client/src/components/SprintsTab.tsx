@@ -6,11 +6,17 @@ import type { Sprint } from '../types';
 export default function SprintsTab({ projectId, sprints, canManage, onChange }: { projectId: string; sprints: Sprint[]; canManage: boolean; onChange: () => void }) {
   const [form, setForm] = useState({ name: '', goal: '', startDate: '', endDate: '' });
   const [error, setError] = useState('');
+  const [burndown, setBurndown] = useState<{ sprintId: string; days: { date: string; remainingPoints: number; completedPoints: number }[]; totalScope: number } | null>(null);
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     try { await api.post(`/projects/${projectId}/sprints`, form); setForm({ name: '', goal: '', startDate: '', endDate: '' }); onChange(); } catch (err) { setError(errorMessage(err)); }
+  };
+  const showBurndown = async (id: string) => {
+    setError('');
+    try { const response = await api.get(`/sprints/${id}/burndown`); setBurndown({ sprintId: id, days: response.data.days, totalScope: response.data.totalScope }); }
+    catch (err) { setError(errorMessage(err)); }
   };
   const setStatus = async (id: string, status: string) => {
     setError('');
@@ -35,12 +41,14 @@ export default function SprintsTab({ projectId, sprints, canManage, onChange }: 
             <h3 className="font-semibold">{s.name}</h3>
             <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${s.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700' : s.status === 'COMPLETED' ? 'bg-slate-200 text-slate-600' : 'bg-amber-100 text-amber-700'}`}>{s.status}</span>
             <span className="text-xs text-slate-500">{new Date(s.startDate).toLocaleDateString()} – {new Date(s.endDate).toLocaleDateString()}</span>
+            <button className="btn-ghost" onClick={() => showBurndown(s.id)}>Burndown</button>
             {canManage && s.status === 'PLANNED' && <button className="btn-ghost ml-auto" onClick={() => setStatus(s.id, 'ACTIVE')}>Start sprint</button>}
             {canManage && s.status === 'ACTIVE' && <button className="btn-ghost ml-auto" onClick={() => setStatus(s.id, 'COMPLETED')}>Complete sprint</button>}
           </div>
           {s.goal && <p className="mb-3 text-sm text-slate-600">{s.goal}</p>}
           <ProgressBar value={s.doneTasks} max={s.totalTasks} />
           <p className="mt-2 text-xs text-slate-500">{s.doneTasks}/{s.totalTasks} tasks · {s.donePoints}/{s.totalPoints} points</p>
+          {burndown?.sprintId === s.id && <div className="mt-4 rounded-lg bg-slate-50 p-3"><div className="mb-2 flex justify-between text-xs text-slate-500"><span>Daily remaining points</span><span>Scope: {burndown.totalScope}</span></div><div className="flex h-24 items-end gap-1 overflow-x-auto">{burndown.days.map((day) => <div key={day.date} title={day.date + ': ' + day.remainingPoints + ' remaining'} className="min-w-3 flex-1 rounded-t bg-brand-500" style={{ height: Math.max(3, burndown.totalScope ? day.remainingPoints / burndown.totalScope * 100 : 3) + '%' }} />)}</div><p className="mt-2 text-xs text-slate-500">Bars show remaining work by day. Hover a bar to see its date and points.</p></div>}
         </div>
       ))}
     </div>

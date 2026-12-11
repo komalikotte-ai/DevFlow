@@ -94,6 +94,7 @@ tasksRouter.post('/projects/:projectId/tasks', requireAuth, validate(createSchem
     await notify(task.assigneeId, 'TASK_ASSIGNED', `You were assigned "${task.title}"`, `/projects/${projectId}?task=${task.id}`);
   }
   await recordActivity({ projectId, actorId: req.user!.id, entityType: 'TASK', entityId: task.id, action: 'created', summary: `created task ${task.title}`, metadata: { taskNumber: task.number } });
+  await prisma.taskStatusChange.create({ data: { taskId: task.id, status: task.status } });
   emitToProject(projectId, 'task:changed', { taskId: task.id, action: 'created' });
   res.status(201).json({ task });
 }));
@@ -178,6 +179,9 @@ tasksRouter.patch('/tasks/:id', requireAuth, validate(updateSchema), asyncHandle
     data.completedAt = req.body.status === 'DONE' ? new Date() : null;
   }
   const task = await prisma.task.update({ where: { id: existing.id }, data, include: taskInclude });
+  if (req.body.status && req.body.status !== existing.status) {
+    await prisma.taskStatusChange.create({ data: { taskId: task.id, status: task.status } });
+  }
   if (req.body.assigneeId && req.body.assigneeId !== existing.assigneeId && req.body.assigneeId !== req.user!.id) {
     await notify(req.body.assigneeId, 'TASK_ASSIGNED', `You were assigned "${task.title}"`, `/projects/${task.projectId}?task=${task.id}`);
   }
