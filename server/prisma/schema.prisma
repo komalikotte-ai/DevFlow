@@ -71,6 +71,7 @@ model User {
   reportedRisks ProjectRisk[] @relation("RiskReporter")
   taskAttachments TaskAttachment[] @relation("AttachmentUploader")
   projectAnnouncements ProjectAnnouncement[] @relation("AnnouncementAuthor")
+  authoredDecisions ArchitectureDecision[] @relation("DecisionAuthor")
 }
 
 model Project {
@@ -97,6 +98,7 @@ model Project {
   risks         ProjectRisk[]
   slaPolicy     ProjectSlaPolicy?
   announcements ProjectAnnouncement[]
+  decisions ArchitectureDecision[]
   activityEvents ActivityEvent[]
 }
 
@@ -519,4 +521,30 @@ model ProjectAnnouncement {
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   author    User     @relation("AnnouncementAuthor", fields: [authorId], references: [id], onDelete: Cascade)
   @@index([projectId, pinned, createdAt])
+}
+
+
+enum DecisionStatus {
+  PROPOSED
+  ACCEPTED
+  REJECTED
+  SUPERSEDED
+}
+
+model ArchitectureDecision {
+  id            String         @id @default(cuid())
+  projectId     String
+  authorId      String
+  number        Int
+  title         String
+  context       String
+  decision      String
+  consequences String         @default("")
+  status        DecisionStatus @default(PROPOSED)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author        User           @relation("DecisionAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  @@unique([projectId, number])
+  @@index([projectId, status, createdAt])
 }
