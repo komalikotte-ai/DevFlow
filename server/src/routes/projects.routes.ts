@@ -32,6 +32,7 @@ export const projectListQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(50).default(12),
   sort: z.enum(['createdAt', 'name', 'key']).default('createdAt'),
   order: z.enum(['asc', 'desc']).default('desc'),
+  includeArchived: z.enum(['true','false']).default('false'),
 });
 
 export const buildProjectListWhere = (userId: string, query?: string) => ({
@@ -62,8 +63,8 @@ export const projectsRouter = Router();
 projectsRouter.use(requireAuth);
 
 projectsRouter.get('/', validate(projectListQuerySchema, 'query'), asyncHandler(async (req, res) => {
-  const { q, page, pageSize, sort, order } = projectListQuerySchema.parse(req.query);
-  const where = buildProjectListWhere(req.user!.id, q);
+  const { q, page, pageSize, sort, order, includeArchived } = projectListQuerySchema.parse(req.query);
+  const where = { ...buildProjectListWhere(req.user!.id, q), archivedAt: includeArchived === 'true' ? undefined : null };
   const [total, projects] = await Promise.all([
     prisma.project.count({ where }),
     prisma.project.findMany({
@@ -105,6 +106,18 @@ projectsRouter.get('/:id', asyncHandler(async (req, res) => {
     include: { members: { include: { user: { select: { id: true, name: true, email: true } } } }, _count: { select: { tasks: true } } },
   });
   res.json({ project: { ...publicProject(project), myRole: me.role } });
+}));
+
+projectsRouter.post('/:id/archive', asyncHandler(async (req, res) => {
+  await assertProjectRole(req.params.id, req.user!.id, 'MAINTAINER');
+  const project = await prisma.project.update({ where: { id: req.params.id }, data: { archivedAt: new Date() } });
+  res.json({ project: publicProject(project) });
+}));
+
+projectsRouter.post('/:id/restore', asyncHandler(async (req, res) => {
+  await assertProjectRole(req.params.id, req.user!.id, 'MAINTAINER');
+  const project = await prisma.project.update({ where: { id: req.params.id }, data: { archivedAt: null } });
+  res.json({ project: publicProject(project) });
 }));
 
 projectsRouter.patch('/:id', validate(updateSchema), asyncHandler(async (req, res) => {

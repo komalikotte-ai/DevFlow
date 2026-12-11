@@ -16,7 +16,7 @@ export interface Task {
 export interface Member { id: string; role: ProjectRole; user: User }
 export interface Project {
   id: string; name: string; key: string; description: string; githubRepo: string | null;
-  webhookConfigured: boolean; myRole?: ProjectRole; members?: Member[];
+  webhookConfigured: boolean; archivedAt?: string | null; myRole?: ProjectRole; members?: Member[];
   _count?: { tasks: number; members?: number };
 }
 export interface Sprint {
