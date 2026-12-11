@@ -70,6 +70,57 @@ sprintsRouter.patch('/sprints/:id', requireAuth, validate(updateSchema), asyncHa
   res.json({ sprint: updated });
 }));
 
+sprintsRouter.get('/sprints/:id/capacity', requireAuth, asyncHandler(async (req, res) => {
+  const sprint = await prisma.sprint.findUnique({
+    where: { id: req.params.id },
+    include: {
+      tasks: {
+        select: {
+          id: true, number: true, title: true, status: true, points: true,
+          assignee: { select: { id: true, name: true } },
+        },
+      },
+    },
+  });
+  if (!sprint) throw new HttpError(404, 'Sprint not found');
+  await assertProjectRole(sprint.projectId, req.user!.id);
+
+  const byAssignee = new Map<string, {
+    assignee: { id: string; name: string } | null;
+    taskCount: number; estimatedPoints: number; completedPoints: number; unestimatedTasks: number;
+  }>();
+  for (const task of sprint.tasks) {
+    const key = task.assignee?.id ?? 'unassigned';
+    const current = byAssignee.get(key) ?? {
+      assignee: task.assignee, taskCount: 0, estimatedPoints: 0, completedPoints: 0, unestimatedTasks: 0,
+    };
+    current.taskCount += 1;
+    if (task.points == null) current.unestimatedTasks += 1;
+    else {
+      current.estimatedPoints += task.points;
+      if (task.status === 'DONE') current.completedPoints += task.points;
+    }
+    byAssignee.set(key, current);
+  }
+  const allocations = [...byAssignee.values()].sort((a, b) =>
+    (b.estimatedPoints - a.estimatedPoints) || (a.assignee?.name ?? 'Unassigned').localeCompare(b.assignee?.name ?? 'Unassigned'));
+  const committedPoints = sprint.tasks.reduce((sum, task) => sum + (task.points ?? 0), 0);
+  res.json({
+    sprint: { id: sprint.id, name: sprint.name, capacityPoints: sprint.capacityPoints },
+    totals: {
+      taskCount: sprint.tasks.length,
+      committedPoints,
+      completedPoints: sprint.tasks.filter((task) => task.status === 'DONE').reduce((sum, task) => sum + (task.points ?? 0), 0),
+      unestimatedTasks: sprint.tasks.filter((task) => task.points == null).length,
+      unassignedTasks: sprint.tasks.filter((task) => !task.assigneeId).length,
+      remainingCapacity: sprint.capacityPoints == null ? null : sprint.capacityPoints - committedPoints,
+      utilizationPercent: sprint.capacityPoints == null ? null : Math.round(committedPoints / sprint.capacityPoints * 100),
+      overCapacity: sprint.capacityPoints != null && committedPoints > sprint.capacityPoints,
+    },
+    allocations,
+  });
+}));
+
 sprintsRouter.get('/sprints/:id/burndown', requireAuth, asyncHandler(async (req, res) => {
   const sprint = await prisma.sprint.findUnique({ where: { id: req.params.id } });
   if (!sprint) throw new HttpError(404, 'Sprint not found');
