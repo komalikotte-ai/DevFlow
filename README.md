@@ -89,3 +89,7 @@ client/  src/{pages,components,context,api}, e2e/
 
 ## Task watchers
 Any project member can follow or unfollow a task independently of assignment. Watcher subscriptions are unique per task/user pair and are removed automatically when either record is deleted. Watchers receive notifications for task updates and comments; the actor and existing assignee/reporter recipients are excluded to prevent duplicate alerts. Use GET /api/tasks/:id/watchers to list watchers and inspect the current user's subscription, POST /api/tasks/:id/watchers/me to follow, and DELETE /api/tasks/:id/watchers/me to unfollow.
+
+
+## Project activity timeline
+The Activity tab records task creation, updates, deletion, and comments with actor, event type, timestamp, and relevant metadata. The API is project-role scoped and uses cursor pagination (up to 50 records per request): `GET /api/projects/:projectId/activity?limit=25&cursor=<event-id>`. Activity events are retained independently of the task record so task deletion does not erase its history.
