@@ -29,7 +29,11 @@ enum Priority {
   HIGH
   CRITICAL
 }
-enum MilestoneStatus { PLANNED IN_PROGRESS COMPLETED }
+enum MilestoneStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+}
 enum SprintStatus {
   PLANNED
   ACTIVE
