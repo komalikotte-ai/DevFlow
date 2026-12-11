@@ -22,19 +22,22 @@ export default function TaskModal({ taskId, members, sprints, canEdit, canDelete
   const [isWatching, setIsWatching] = useState(false);
   const [watcherCount, setWatcherCount] = useState(0);
   const [watcherBusy, setWatcherBusy] = useState(false);
+  const [statusHistory, setStatusHistory] = useState<{ id: string; status: string; changedAt: string }[]>([]);
 
   const loadRelations = async (projectId: string) => {
     try {
-      const [relationResponse, taskResponse, watcherResponse] = await Promise.all([
+      const [relationResponse, taskResponse, watcherResponse, historyResponse] = await Promise.all([
         api.get(`/tasks/${taskId}/dependencies`),
         api.get(`/projects/${projectId}/tasks`),
         api.get(`/tasks/${taskId}/watchers`),
+        api.get(`/tasks/${taskId}/status-history`),
       ]);
       setDependencies(relationResponse.data.dependencies);
       setDependents(relationResponse.data.dependents);
       setWatchers(watcherResponse.data.watchers);
       setIsWatching(watcherResponse.data.isWatching);
       setWatcherCount(watcherResponse.data.total);
+      setStatusHistory(historyResponse.data.history);
       setProjectTasks(taskResponse.data.tasks.map((item: Task) => ({
         id: item.id, number: item.number, title: item.title, status: item.status,
       })));
@@ -189,6 +192,22 @@ export default function TaskModal({ taskId, members, sprints, canEdit, canDelete
               )}
             </section>
 
+            <section className="rounded-lg border border-slate-200 p-4">
+              <h3 className="mb-3 font-semibold">Status history</h3>
+              {statusHistory.length === 0 ? <p className="text-sm text-slate-500">No status changes recorded yet.</p> : (
+                <ol className="space-y-3">
+                  {statusHistory.map((entry, index) => (
+                    <li key={entry.id} className="flex items-start gap-3 text-sm">
+                      <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${index === 0 ? 'bg-brand-600' : 'bg-slate-300'}`} />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium">{statusLabel(entry.status)}</p>
+                        <p className="text-xs text-slate-500">{new Date(entry.changedAt).toLocaleString()}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
             <p className="text-xs text-slate-500">Reported by {task.reporter.name} · {timeAgo(task.createdAt)}. Mention <code>{task.project?.key}-{task.number}</code> in a commit or PR to link it.</p>
             <TimeEntriesPanel taskId={task.id} canEdit={canEdit} />
             <AttachmentsPanel taskId={task.id} canEdit={canEdit} />
