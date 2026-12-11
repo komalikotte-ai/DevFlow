@@ -43,3 +43,25 @@ exportsRouter.get('/projects/:projectId/exports.csv', requireAuth, validate(quer
   res.setHeader('Content-Disposition', `attachment; filename="devflow-${safeProject}-${dataset}.csv"`);
   res.send('\uFEFF' + csv);
 }));
+
+/** Let clients show export availability and data volume before starting a download. */
+exportsRouter.get('/projects/:projectId/exports/catalog', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const [tasks, timeEntries, milestones, releases, risks, documents, activity] = await Promise.all([
+    prisma.task.count({ where: { projectId } }),
+    prisma.timeEntry.count({ where: { task: { projectId } } }),
+    prisma.projectMilestone.count({ where: { projectId } }),
+    prisma.projectRelease.count({ where: { projectId } }),
+    prisma.projectRisk.count({ where: { projectId } }),
+    prisma.projectDocument.count({ where: { projectId } }),
+    prisma.activityEvent.count({ where: { projectId } }),
+  ]);
+  const datasets = [
+    { key: 'tasks', rows: tasks }, { key: 'time-entries', rows: timeEntries },
+    { key: 'milestones', rows: milestones }, { key: 'releases', rows: releases },
+    { key: 'risks', rows: risks }, { key: 'documents', rows: documents }, { key: 'activity', rows: activity },
+  ];
+  res.json({ datasets, totalRows: datasets.reduce((sum, item) => sum + item.rows, 0),
+    emptyDatasets: datasets.filter((item) => item.rows === 0).map((item) => item.key) });
+}));
