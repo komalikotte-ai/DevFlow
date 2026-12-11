@@ -94,6 +94,7 @@ tasksRouter.post('/projects/:projectId/tasks', requireAuth, validate(createSchem
       include: taskInclude,
     });
   });
+  if (task.sprintId) await prisma.sprintScopeChange.create({ data: { sprintId: task.sprintId, actorId: req.user!.id, taskNumber: task.number, taskTitle: task.title, changeType: 'ADDED' } });
   if (task.assigneeId && task.assigneeId !== req.user!.id) {
     await notify(task.assigneeId, 'TASK_ASSIGNED', `You were assigned "${task.title}"`, `/projects/${projectId}?task=${task.id}`);
   }
@@ -210,6 +211,12 @@ tasksRouter.patch('/tasks/:id', requireAuth, validate(updateSchema), asyncHandle
     data.completedAt = req.body.status === 'DONE' ? new Date() : null;
   }
   const task = await prisma.task.update({ where: { id: existing.id }, data, include: taskInclude });
+  if (req.body.sprintId !== undefined && req.body.sprintId !== existing.sprintId) {
+    const scopeChanges: Promise<unknown>[] = [];
+    if (existing.sprintId) scopeChanges.push(prisma.sprintScopeChange.create({ data: { sprintId: existing.sprintId, actorId: req.user!.id, taskNumber: existing.number, taskTitle: existing.title, changeType: 'REMOVED' } }));
+    if (task.sprintId) scopeChanges.push(prisma.sprintScopeChange.create({ data: { sprintId: task.sprintId, actorId: req.user!.id, taskNumber: task.number, taskTitle: task.title, changeType: 'ADDED' } }));
+    await Promise.all(scopeChanges);
+  }
   if (req.body.status && req.body.status !== existing.status) {
     await prisma.taskStatusChange.create({ data: { taskId: task.id, status: task.status } });
   }
@@ -225,6 +232,7 @@ tasksRouter.patch('/tasks/:id', requireAuth, validate(updateSchema), asyncHandle
 
 tasksRouter.delete('/tasks/:id', requireAuth, asyncHandler(async (req, res) => {
   const task = await loadTask(req.params.id, req.user!.id, 'MAINTAINER');
+  if (task.sprintId) await prisma.sprintScopeChange.create({ data: { sprintId: task.sprintId, actorId: req.user!.id, taskNumber: task.number, taskTitle: task.title, changeType: 'REMOVED' } });
   await recordActivity({ projectId: task.projectId, actorId: req.user!.id, entityType: 'TASK', entityId: task.id, action: 'deleted', summary: `deleted task ${task.title}` });
   await prisma.task.delete({ where: { id: task.id } });
   emitToProject(task.projectId, 'task:changed', { taskId: task.id, action: 'deleted' });

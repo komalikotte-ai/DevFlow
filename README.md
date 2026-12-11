@@ -169,3 +169,7 @@ The Decisions tab stores numbered ADRs with context, decision, consequences, aut
 
 ## Task approval requests
 Developers can request sign-off from a project owner or maintainer. Reviewers can approve or reject a pending request, with requester notifications and a visible decision history in task details. Approval requests are an explicit sign-off record; they do not silently change task status.
+
+
+## Sprint scope history
+Sprint scope changes are recorded when tasks enter or leave a sprint, including task deletion. Each record keeps a task number/title snapshot and actor so historical scope remains understandable after a task is removed. The Sprints tab exposes the most recent 100 changes per sprint.
