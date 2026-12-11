@@ -6,7 +6,7 @@ import { HttpError } from '../utils/httpError';
 import { validate } from '../middleware/validate';
 import { requireAuth } from '../middleware/auth';
 import { assertProjectRole } from '../services/access';
-import { notify } from '../services/notifications';
+import { notify, notifyTaskWatchers } from '../services/notifications';
 import { emitToProject } from '../lib/socket';
 import { cacheDel } from '../lib/redis';
 import { wouldCreateDependencyCycle } from '../services/taskDependencies';
@@ -180,6 +180,7 @@ tasksRouter.patch('/tasks/:id', requireAuth, validate(updateSchema), asyncHandle
     await notify(req.body.assigneeId, 'TASK_ASSIGNED', `You were assigned "${task.title}"`, `/projects/${task.projectId}?task=${task.id}`);
   }
   await cacheDel(...[existing.assigneeId, task.assigneeId, req.user!.id].filter(Boolean).map((id) => `dashboard:${id}`));
+  await notifyTaskWatchers(task.id, req.user!.id, 'TASK_UPDATED', `Task \"${task.title}\" was updated`, `/projects/${task.projectId}?task=${task.id}`, [task.assigneeId, task.reporterId].filter((id): id is string => !!id));
   emitToProject(task.projectId, 'task:changed', { taskId: task.id, action: 'updated' });
   res.json({ task });
 }));
@@ -201,6 +202,7 @@ tasksRouter.post('/tasks/:id/comments', requireAuth, validate(commentSchema), as
   for (const uid of recipients) {
     await notify(uid, 'COMMENT', `${comment.author.name} commented on "${task.title}"`, `/projects/${task.projectId}?task=${task.id}`);
   }
+  await notifyTaskWatchers(task.id, req.user!.id, 'COMMENT', `${comment.author.name} commented on \"${task.title}\"`, `/projects/${task.projectId}?task=${task.id}`, [...recipients]);
   emitToProject(task.projectId, 'task:changed', { taskId: task.id, action: 'commented' });
   res.status(201).json({ comment });
 }));

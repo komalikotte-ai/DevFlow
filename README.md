@@ -46,7 +46,7 @@ integration tests against the CI Postgres service as the project grows.
 ## Features
 - **Auth**: register/login, Argon2 hashing, JWT, rate-limited auth endpoints
 - **Projects & roles**: OWNER / MAINTAINER / DEVELOPER / VIEWER with server-side enforcement; project listing supports name/key search, sorting, and bounded pagination
-- **Tasks**: Kanban board with drag & drop, priorities, points, due dates, assignees, comments, searchable project-scoped task labels (up to 10 per task), task dependencies with cycle detection, and `KEY-n` references
+- **Tasks**: Kanban board with drag & drop, priorities, points, due dates, assignees, comments, searchable project-scoped task labels (up to 10 per task), task dependencies with cycle detection, task watchers with update/comment notifications, and `KEY-n` references
 - **Sprints**: plan, start (one active per project), complete (unfinished work returns to backlog), progress
 - **GitHub**: manual sync via REST API; webhook (`POST /api/webhooks/github`, HMAC-SHA256 verified) for push and pull_request events.
   Mentioning `DF-12` in a commit/PR moves the task to *In Review*; a merged PR moves it to *Done*.
@@ -63,7 +63,7 @@ payload URL `https://<your-host>/api/webhooks/github`, content type `application
 `/api/auth/*` · `/api/users` · `/api/projects[/:id[/members]]` (list query: `q`, `page`, `pageSize` 1–50, `sort` = `createdAt|name|key`, `order` = `asc|desc`; response includes `pagination`) · `/api/projects/:id/tasks` (supports a `label` filter; create/update accepts `labels`) · `/api/tasks/:id[/comments]` ·
 `/api/tasks/:id/dependencies` (GET and POST; DELETE `/api/tasks/:id/dependencies/:dependencyId`) ·
 `/api/projects/:id/sprints` · `/api/sprints/:id` · `/api/projects/:id/github/{sync,commits,pulls}` · `/api/pulls/:id/reviews` ·
-`/api/notifications` · `/api/dashboard` · `/api/webhooks/github`
+`/api/tasks/:id/watchers` (GET; POST/DELETE `/watchers/me`) · `/api/notifications` · `/api/dashboard` · `/api/webhooks/github`
 
 ## Task dependency behavior
 A dependency means the current task is waiting for another task to finish. The task detail panel lists both
@@ -85,3 +85,7 @@ want single sign-on), or add them as DevFlow projects with their GitHub repos co
 server/  prisma/schema.prisma, src/{routes,services,middleware,lib,config}, tests/
 client/  src/{pages,components,context,api}, e2e/
 ```
+
+
+## Task watchers
+Any project member can follow or unfollow a task independently of assignment. Watcher subscriptions are unique per task/user pair and are removed automatically when either record is deleted. Watchers receive notifications for task updates and comments; the actor and existing assignee/reporter recipients are excluded to prevent duplicate alerts. Use GET /api/tasks/:id/watchers to list watchers and inspect the current user's subscription, POST /api/tasks/:id/watchers/me to follow, and DELETE /api/tasks/:id/watchers/me to unfollow.

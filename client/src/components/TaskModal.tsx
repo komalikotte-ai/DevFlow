@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Trash2, X, Link2, Unlink } from 'lucide-react';
+import { Trash2, X, Link2, Unlink, Eye, EyeOff } from 'lucide-react';
 import { api, errorMessage } from '../api/client';
 import { ErrorBox, timeAgo } from './ui';
 import { PRIORITIES, STATUSES, type Member, type Sprint, type Task, type TaskDependency, type TaskSummary } from '../types';
@@ -14,15 +14,23 @@ export default function TaskModal({ taskId, members, sprints, canEdit, canDelete
   const [dependents, setDependents] = useState<TaskDependency[]>([]);
   const [projectTasks, setProjectTasks] = useState<TaskSummary[]>([]);
   const [selectedDependency, setSelectedDependency] = useState('');
+  const [watchers, setWatchers] = useState<{ user: { id: string; name: string }; createdAt: string }[]>([]);
+  const [isWatching, setIsWatching] = useState(false);
+  const [watcherCount, setWatcherCount] = useState(0);
+  const [watcherBusy, setWatcherBusy] = useState(false);
 
   const loadRelations = async (projectId: string) => {
     try {
-      const [relationResponse, taskResponse] = await Promise.all([
+      const [relationResponse, taskResponse, watcherResponse] = await Promise.all([
         api.get(`/tasks/${taskId}/dependencies`),
         api.get(`/projects/${projectId}/tasks`),
+        api.get(`/tasks/${taskId}/watchers`),
       ]);
       setDependencies(relationResponse.data.dependencies);
       setDependents(relationResponse.data.dependents);
+      setWatchers(watcherResponse.data.watchers);
+      setIsWatching(watcherResponse.data.isWatching);
+      setWatcherCount(watcherResponse.data.total);
       setProjectTasks(taskResponse.data.tasks.map((item: Task) => ({
         id: item.id, number: item.number, title: item.title, status: item.status,
       })));
@@ -41,6 +49,17 @@ export default function TaskModal({ taskId, members, sprints, canEdit, canDelete
   const patch = async (data: Record<string, unknown>) => {
     try { await api.patch(`/tasks/${taskId}`, data); await load(); onChange(); } catch (e) { setError(errorMessage(e)); }
   };
+  const toggleWatching = async () => {
+    setWatcherBusy(true);
+    setError('');
+    try {
+      if (isWatching) await api.delete(`/tasks/${taskId}/watchers/me`);
+      else await api.post(`/tasks/${taskId}/watchers/me`);
+      await load();
+    } catch (e) { setError(errorMessage(e)); }
+    finally { setWatcherBusy(false); }
+  };
+
   const addDependency = async (e: FormEvent) => {
     e.preventDefault();
     if (!selectedDependency) return;
@@ -144,6 +163,26 @@ export default function TaskModal({ taskId, members, sprints, canEdit, canDelete
                   <p key={dependent.id} className="mb-1 text-sm"><strong className="mr-2">{task.project?.key}-{dependent.task.number}</strong>{dependent.task.title}</p>
                 ))}
               </div>
+            </section>
+
+            <section className="rounded-lg border border-slate-200 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-semibold">Watchers ({watcherCount})</h3>
+                  <p className="mt-1 text-xs text-slate-500">Follow task changes and new comments without being assigned.</p>
+                </div>
+                <button type="button" className="btn inline-flex items-center gap-2" disabled={watcherBusy} onClick={toggleWatching}>
+                  {isWatching ? <EyeOff size={15} /> : <Eye size={15} />}
+                  {watcherBusy ? 'Saving…' : isWatching ? 'Stop watching' : 'Watch task'}
+                </button>
+              </div>
+              {watchers.length > 0 && (
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {watchers.map((watcher) => (
+                    <li key={watcher.user.id} className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700">{watcher.user.name}</li>
+                  ))}
+                </ul>
+              )}
             </section>
 
             <p className="text-xs text-slate-500">Reported by {task.reporter.name} · {timeAgo(task.createdAt)}. Mention <code>{task.project?.key}-{task.number}</code> in a commit or PR to link it.</p>

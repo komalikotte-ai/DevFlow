@@ -13,6 +13,7 @@ import { sprintsRouter } from './routes/sprints.routes';
 import { notificationsRouter } from './routes/notifications.routes';
 import { githubRouter } from './routes/github.routes';
 import { dashboardRouter } from './routes/dashboard.routes';
+import { taskWatchersRouter } from './routes/taskWatchers.routes';
 
 export function createApp() {
   const app = express();
@@ -30,6 +31,7 @@ export function createApp() {
   app.use('/api/projects', projectsRouter);
   app.use('/api/notifications', notificationsRouter);
   app.use('/api/dashboard', dashboardRouter);
+  app.use('/api', taskWatchersRouter);
   app.use('/api', tasksRouter);
   app.use('/api', sprintsRouter);
   app.use('/api', githubRouter);
