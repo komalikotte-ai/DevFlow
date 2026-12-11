@@ -71,3 +71,26 @@ milestonesRouter.get('/projects/:projectId/milestones/report', requireAuth, asyn
     undated,
   });
 }));
+
+/** Forecast milestone deadlines into actionable planning windows. */
+milestonesRouter.get('/projects/:projectId/milestones/forecast', requireAuth, asyncHandler(async (req, res) => {
+  const projectId = req.params.projectId;
+  await assertProjectRole(projectId, req.user!.id);
+  const now = new Date();
+  const week = new Date(now.getTime() + 7 * 864e5);
+  const month = new Date(now.getTime() + 30 * 864e5);
+  const milestones = await prisma.projectMilestone.findMany({
+    where: { projectId }, select: { id: true, name: true, status: true, targetDate: true },
+    orderBy: [{ targetDate: 'asc' }, { name: 'asc' }],
+  });
+  const active = milestones.filter((item) => item.status !== 'COMPLETED');
+  const overdue = active.filter((item) => item.targetDate && item.targetDate < now);
+  const dueThisWeek = active.filter((item) => item.targetDate && item.targetDate >= now && item.targetDate <= week);
+  const dueThisMonth = active.filter((item) => item.targetDate && item.targetDate > week && item.targetDate <= month);
+  const later = active.filter((item) => item.targetDate && item.targetDate > month);
+  const undated = active.filter((item) => !item.targetDate);
+  res.json({ summary: { total: milestones.length, completed: milestones.length - active.length,
+    overdue: overdue.length, dueThisWeek: dueThisWeek.length, dueThisMonth: dueThisMonth.length,
+    later: later.length, undated: undated.length },
+    overdue, dueThisWeek, dueThisMonth, later, undated });
+}));
