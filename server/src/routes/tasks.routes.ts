@@ -40,7 +40,13 @@ export const taskListQuerySchema = z.object({
   assigneeId: z.string().optional(),
   backlog: z.enum(['true', 'false']).optional(),
   label: z.string().trim().min(1).max(30).optional(),
-});
+  priority: priority.optional(),
+  q: z.string().trim().min(1).max(100).optional(),
+  dueBefore: z.coerce.date().optional(),
+  dueAfter: z.coerce.date().optional(),
+  sort: z.enum(['updatedAt', 'createdAt', 'dueDate', 'priority']).default('updatedAt'),
+  order: z.enum(['asc', 'desc']).default('desc'),
+}).refine((value) => !value.dueBefore || !value.dueAfter || value.dueAfter <= value.dueBefore, { message: 'dueAfter must be on or before dueBefore' });
 
 const taskInclude = {
   assignee: { select: { id: true, name: true } },
@@ -62,7 +68,7 @@ export const tasksRouter = Router();
 
 tasksRouter.get('/projects/:projectId/tasks', requireAuth, validate(taskListQuerySchema, 'query'), asyncHandler(async (req, res) => {
   await assertProjectRole(req.params.projectId, req.user!.id);
-  const q = req.query as z.infer<typeof taskListQuerySchema>;
+  const q = taskListQuerySchema.parse(req.query);
   const tasks = await prisma.task.findMany({
     where: {
       projectId: req.params.projectId,
@@ -70,9 +76,12 @@ tasksRouter.get('/projects/:projectId/tasks', requireAuth, validate(taskListQuer
       assigneeId: q.assigneeId,
       sprintId: q.backlog === 'true' ? null : q.sprintId,
       labels: q.label ? { has: q.label.toLowerCase() } : undefined,
+      priority: q.priority,
+      OR: q.q ? [{ title: { contains: q.q, mode: 'insensitive' } }, { description: { contains: q.q, mode: 'insensitive' } }] : undefined,
+      dueDate: q.dueBefore || q.dueAfter ? { lte: q.dueBefore, gte: q.dueAfter } : undefined,
     },
     include: taskInclude,
-    orderBy: [{ updatedAt: 'desc' }],
+    orderBy: { [q.sort]: q.order },
   });
   res.json({ tasks });
 }));
