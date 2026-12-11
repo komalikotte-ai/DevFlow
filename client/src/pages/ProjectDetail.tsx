@@ -15,9 +15,10 @@ import GoalsTab from '../components/GoalsTab';
 import ReleasesTab from '../components/ReleasesTab';
 import RetrospectivesTab from '../components/RetrospectivesTab';
 import WorkloadTab from '../components/WorkloadTab';
+import DocumentsTab from '../components/DocumentsTab';
 import type { Project, Sprint, Task } from '../types';
 
-const TABS = ['Board', 'Sprints', 'Milestones', 'Calendar', 'Goals', 'Releases', 'Retrospectives', 'Workload', 'Activity', 'GitHub', 'Team'] as const;
+const TABS = ['Board', 'Sprints', 'Milestones', 'Calendar', 'Goals', 'Releases', 'Retrospectives', 'Workload', 'Docs', 'Activity', 'GitHub', 'Team'] as const;
 type Tab = (typeof TABS)[number];
 
 export default function ProjectDetail() {
@@ -72,6 +73,7 @@ export default function ProjectDetail() {
       {tab === 'Releases' && <ReleasesTab projectId={id} canManage={canManage} />}
       {tab === 'Retrospectives' && <RetrospectivesTab sprints={sprints} canManage={canManage} />}
       {tab === 'Workload' && <WorkloadTab projectId={id} />}
+      {tab === 'Docs' && <DocumentsTab projectId={id} canEdit={canEdit} canManage={canManage} />}
       {tab === 'Activity' && <ActivityTab projectId={id} />}
       {tab === 'GitHub' && <GitHubTab project={project} canSync={canEdit} canManage={canManage} onChange={load} />}
       {tab === 'Team' && <TeamTab projectId={id} members={project.members ?? []} canManage={canManage} onChange={load} />}
