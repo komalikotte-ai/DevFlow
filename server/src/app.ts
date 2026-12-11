@@ -37,6 +37,7 @@ import { decisionsRouter } from './routes/decisions.routes';
 import { approvalsRouter } from './routes/approvals.routes';
 import { sprintScopeRouter } from './routes/sprintScope.routes';
 import { availabilityRouter } from './routes/availability.routes';
+import { labelsRouter } from './routes/labels.routes';
 
 export function createApp() {
   const app = express();
@@ -77,6 +78,7 @@ export function createApp() {
   app.use('/api', approvalsRouter);
   app.use('/api', sprintScopeRouter);
   app.use('/api', availabilityRouter);
+  app.use('/api', labelsRouter);
   app.use('/api', taskWatchersRouter);
   app.use('/api', tasksRouter);
   app.use('/api', sprintsRouter);
