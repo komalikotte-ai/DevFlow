@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildTaskFlowReport } from '../src/services/taskFlow';
 
 describe('buildTaskFlowReport', () => {
-  it('aggregates transitions by status and day and counts each completed task once', () => {
+  it('aggregates transitions and counts each task only on its first completion date', () => {
     const from = new Date('2026-12-01T00:00:00.000Z');
     const to = new Date('2026-12-31T23:59:59.999Z');
     const createdAt = new Date('2026-12-01T00:00:00.000Z');
@@ -22,6 +22,20 @@ describe('buildTaskFlowReport', () => {
     ]);
     expect(result.byDay).toHaveLength(5);
     expect(result.byDay.find((day) => day.date === '2026-12-05')).toMatchObject({ transitions: 1, completed: 1 });
+    expect(result.byDay.find((day) => day.date === '2026-12-06')).toMatchObject({ transitions: 1, completed: 0 });
+  });
+
+  it('uses the earliest completion event even when input events are not ordered', () => {
+    const createdAt = new Date('2026-12-01T00:00:00Z');
+    const from = new Date('2026-12-01T00:00:00Z');
+    const to = new Date('2026-12-10T23:59:59Z');
+    const result = buildTaskFlowReport([
+      { status: 'DONE', changedAt: new Date('2026-12-08T00:00:00Z'), task: { id: 'a', number: 1, title: 'A', createdAt } },
+      { status: 'DONE', changedAt: new Date('2026-12-04T00:00:00Z'), task: { id: 'a', number: 1, title: 'A', createdAt } },
+    ], from, to);
+    expect(result.summary.completedTasks).toBe(1);
+    expect(result.byDay.find((day) => day.date === '2026-12-04')?.completed).toBe(1);
+    expect(result.byDay.find((day) => day.date === '2026-12-08')?.completed).toBe(0);
   });
 
   it('returns a null average when no task reached DONE', () => {
