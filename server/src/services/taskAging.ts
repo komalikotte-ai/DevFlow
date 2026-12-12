@@ -12,6 +12,15 @@ export type AgingTask = {
 
 export type TaskAgingOptions = { staleDays: number; now?: Date };
 
+export function buildTaskAgingPageInfo(total: number, returned: number, limit: number) {
+  return {
+    total,
+    returned,
+    limit,
+    hasMore: returned < total,
+  };
+}
+
 export function buildTaskAgingReport(tasks: AgingTask[], options: TaskAgingOptions) {
   const now = options.now ?? new Date();
   const staleBefore = options.staleDays * 86_400_000;

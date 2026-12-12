@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { buildTaskAgingReport } from '../src/services/taskAging';
+import { buildTaskAgingPageInfo, buildTaskAgingReport } from '../src/services/taskAging';
+
+describe('buildTaskAgingPageInfo', () => {
+  it('reports when the bounded result set omits matching tasks', () => {
+    expect(buildTaskAgingPageInfo(240, 100, 100)).toEqual({
+      total: 240, returned: 100, limit: 100, hasMore: true,
+    });
+  });
+
+  it('marks a complete result set when all matching tasks are returned', () => {
+    expect(buildTaskAgingPageInfo(2, 2, 100)).toEqual({
+      total: 2, returned: 2, limit: 100, hasMore: false,
+    });
+  });
+});
 
 describe('buildTaskAgingReport', () => {
   const now = new Date('2026-12-11T12:00:00.000Z');
