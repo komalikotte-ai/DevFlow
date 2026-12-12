@@ -14,11 +14,18 @@ export function buildTaskFlowReport(events: TaskStatusEvent[], from: Date, to: D
     const date = event.changedAt.toISOString().slice(0, 10);
     const daily = byDay.get(date) ?? { date, transitions: 0, completed: 0 };
     daily.transitions += 1;
+    byDay.set(date, daily);
     if (event.status === 'DONE') {
-      daily.completed += 1;
       const previous = firstCompletion.get(event.task.id);
       if (!previous || event.changedAt < previous.changedAt) firstCompletion.set(event.task.id, event);
     }
+  }
+
+  // Throughput counts each task once, on its first recorded completion date.
+  for (const event of firstCompletion.values()) {
+    const date = event.changedAt.toISOString().slice(0, 10);
+    const daily = byDay.get(date) ?? { date, transitions: 0, completed: 0 };
+    daily.completed += 1;
     byDay.set(date, daily);
   }
 
@@ -30,11 +37,7 @@ export function buildTaskFlowReport(events: TaskStatusEvent[], from: Date, to: D
 
   return {
     window: { from: from.toISOString(), to: to.toISOString() },
-    summary: {
-      transitions: events.length,
-      completedTasks: firstCompletion.size,
-      averageCycleTimeHours,
-    },
+    summary: { transitions: events.length, completedTasks: firstCompletion.size, averageCycleTimeHours },
     byStatus: [...byStatus.entries()].map(([status, count]) => ({ status, count })).sort((a, b) => a.status.localeCompare(b.status)),
     byDay: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)),
   };
