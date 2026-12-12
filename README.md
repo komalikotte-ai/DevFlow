@@ -188,3 +188,8 @@ The project task aging endpoint highlights inactive and overdue open work, with 
 
 ## Task flow analytics
 The project task flow endpoint summarizes recorded status transitions, daily transition volume, completed-task throughput, and average elapsed time from task creation to its first recorded completion. It defaults to the latest 30 days and accepts an optional `from` and `to` ISO date range capped at 90 days. Example: `GET /api/projects/:projectId/task-flow?from=2026-12-01&to=2026-12-31`. Access requires project membership. Cycle time is calculated from available status-history records and is not a work-hours metric.
+
+
+
+## Task flow throughput semantics
+The task-flow report counts every recorded status transition in its transition totals. Completed-task throughput is different: each task contributes exactly once, on the date of its earliest recorded `DONE` transition in the requested window. Repeated `DONE` events therefore remain visible as transitions but do not inflate daily completed-task throughput or the cycle-time sample.
