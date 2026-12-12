@@ -95,3 +95,30 @@ dashboardRouter.get('/projects/:projectId/health', asyncHandler(async (req, res)
     generatedAt: now.toISOString(),
   });
 }));
+
+/** Aggregate the signed-in user's visible projects into a lightweight portfolio view. */
+dashboardRouter.get('/portfolio', asyncHandler(async (req, res) => {
+  const userId = req.user!.id;
+  const memberships = await prisma.projectMember.findMany({
+    where: { userId }, include: { project: { select: { id: true, key: true, name: true, updatedAt: true } } },
+  });
+  const projects = await Promise.all(memberships.map(async ({ project }) => {
+    const [statuses, overdueTasks, openRisks, activeSprint] = await Promise.all([
+      prisma.task.groupBy({ by: ['status'], where: { projectId: project.id }, _count: { _all: true } }),
+      prisma.task.count({ where: { projectId: project.id, status: { not: 'DONE' }, dueDate: { lt: new Date() } } }),
+      prisma.projectRisk.count({ where: { projectId: project.id, status: { in: ['OPEN', 'MITIGATING'] } } }),
+      prisma.sprint.findFirst({ where: { projectId: project.id, status: 'ACTIVE' }, select: { id: true, name: true, endDate: true } }),
+    ]);
+    const counts = { TODO: 0, IN_PROGRESS: 0, IN_REVIEW: 0, DONE: 0 };
+    for (const item of statuses) counts[item.status] = item._count._all;
+    const totalTasks = Object.values(counts).reduce((sum, value) => sum + value, 0);
+    return { ...project, tasks: { ...counts, total: totalTasks,
+      completionPercent: totalTasks ? Math.round(counts.DONE / totalTasks * 100) : 0 },
+      overdueTasks, openRisks, activeSprint };
+  }));
+  res.json({ totalProjects: projects.length,
+    summary: { overdueTasks: projects.reduce((sum, p) => sum + p.overdueTasks, 0),
+      openRisks: projects.reduce((sum, p) => sum + p.openRisks, 0),
+      activeSprints: projects.filter((p) => p.activeSprint !== null).length },
+    projects });
+}));
